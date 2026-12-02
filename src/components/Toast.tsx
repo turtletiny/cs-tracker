@@ -35,7 +35,7 @@ export function Toast() {
         <button
           type="button"
           className="btn btn--sm"
-          style={{ color: "var(--highlight)", borderColor: "oklch(50% 0.04 262)" }}
+          style={{ color: "var(--highlight)", borderColor: "var(--ctp-overlay0)" }}
           onClick={() => {
             action.run();
             hide();

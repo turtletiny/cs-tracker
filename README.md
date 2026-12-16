@@ -23,10 +23,17 @@ a JSON backup, and **Import backup** to restore it (on another browser or machin
 | **Pillar** (`/pillar/:id`) | The pillar's roadmap, plus the editable list of resources behind it (order, link, track, linked book or number of parts and their names, other pillars it builds). Progress on a book-linked resource is the book's chapter progress, so ticking chapters here and logging reading in the book log stay in sync. Also: connections to other pillars, the book you're on, links and notes. Algorithms & DS has the implement-from-scratch checklist. Interviewing has a LeetCode snapshot, a STAR story bank and a system design checklist. |
 | **Schedule** (`/schedule`) | Time blocks per weekday, each optionally tagged with a skill. Today's view marks the block on now and lets you tick blocks off. Also shows weekly hours per skill and a streak. |
 | **LeetCode** (`/leetcode`) | The NeetCode 150 plus your own problems. Toggle which topics you've learnt, draw a random problem from them, and rate every attempt Easy / Good / Hard / Failed. |
+| **Mistake log** (`/leetcode/mistakes`) | Every Hard or Failed rating opens a quick prompt: how it ended, what tripped you up (tap any of nine categories) and one line in your own words: the insight you missed or what you'd do differently. All optional, Skip is one click. The page shows which mistakes come up most, which topics they cluster in, whether each is getting rarer (per 10 attempts, so practising more doesn't look like getting worse), a weekly reflection and a mixed practice set. |
 | **Books** (`/books`) | Book log with shelves (reading, up next, finished, set aside). Log reading sessions with the chapter reached, minutes and a note. |
 
+**Review queue:** anything rated Hard or Failed comes back at the top of the LeetCode page after 1 day, then 3 days,
+1 week, 2 weeks, 1 month and 2 months; passing the 2-month review takes it off the list. Re-solve it before peeking: only the
+mistake categories show up front, and your written note appears once you've rated the attempt. Failed sends it back to 1 day
+(and lets you update the note), Hard steps it back one interval, Easy/Good moves it on. Re-solving before it's due doesn't
+count. The schedule is worked out from your attempts, so deleting an attempt or restoring a backup keeps it right.
+
 **Draw modes:** *Smart* weights problems you haven't seen or last rated hard/failed (and ones you haven't touched
-in a while). *Unseen*, *Review* (last rated hard or failed) and *Any* are plain filters.
+in a while), leans toward topics where your logged mistakes cluster, and is less likely to repeat the topic you just drew. *Unseen*, *Review* (last rated hard or failed) and *Any* are plain filters.
 
 ### Code layout
 

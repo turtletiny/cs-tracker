@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { MistakeCapture } from "../components/MistakeCapture";
 import { RatingButtons } from "../components/RatingButtons";
+import { ReviewQueue } from "../components/ReviewQueue";
 import { Segmented } from "../components/Segmented";
 import { useToast } from "../components/Toast";
 import { TOPIC_BY_ID, TOPICS } from "../data/neetcode";
 import { buildStats, candidatesFor, PICK_MODES, pickProblem, RATINGS, type PickMode, type ProblemStat } from "../lib/leetcode";
-import { useAllProblems } from "../lib/selectors";
+import { dueCards, needsReflection, weekStart } from "../lib/mistakes";
+import { useAllProblems, useReviews, useTopicWeakness } from "../lib/selectors";
 import { isSafeUrl, normalizeUrl, relativeDay } from "../lib/util";
 import { useStore } from "../store";
 import type { Difficulty, Problem, Rating, TopicId } from "../types";
@@ -35,6 +39,9 @@ export function LeetCodePage() {
         <span className="eyebrow">Practice</span>
         <div className="page-head__row">
           <h1>LeetCode</h1>
+          <Link className="btn btn--sm" to="/leetcode/mistakes">
+            Mistake log →
+          </Link>
         </div>
         <p className="lede">
           {attempts.length === 0
@@ -42,6 +49,9 @@ export function LeetCodePage() {
             : `${solved} solved, ${attempted} attempted, ${attempts.length} attempts logged. Rate every attempt — the draw leans toward what you struggled with.`}
         </p>
       </header>
+
+      <ReflectionBanner />
+      <ReviewQueue problems={problems} />
 
       <div className="lc-top">
         <Draw problems={problems} stats={stats} learnt={learnt} />
@@ -59,9 +69,45 @@ export function LeetCodePage() {
   );
 }
 
+export const REFLECTION_KEY = "cs-tracker:reflection-seen";
+
+/** Once a week, a nudge toward the weekly reflection on the mistake log. */
+function ReflectionBanner() {
+  const mistakes = useStore((s) => s.mistakes);
+  const [seen, setSeen] = useState(() => localStorage.getItem(REFLECTION_KEY));
+  const week = weekStart();
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const recent = mistakes.some((m) => new Date(m.at).getTime() >= weekAgo);
+  if (seen === week || !recent) return null;
+
+  function dismiss() {
+    localStorage.setItem(REFLECTION_KEY, week);
+    setSeen(week);
+  }
+
+  return (
+    <div className="banner row between" role="status">
+      <span className="small">Your weekly reflection is ready: what came up, what improved, one thing to focus on.</span>
+      <span className="row">
+        <Link className="btn btn--sm" to="/leetcode/mistakes#reflection" onClick={dismiss}>
+          Read it
+        </Link>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={dismiss}>
+          Dismiss
+        </button>
+      </span>
+    </div>
+  );
+}
+
 function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<string, ProblemStat>; learnt: TopicId[] }) {
   const rateProblem = useStore((s) => s.rateProblem);
   const removeAttempt = useStore((s) => s.removeAttempt);
+  const toast = useToast((s) => s.show);
+  const weakness = useTopicWeakness();
+  const reviews = useReviews();
+  const dueCount = dueCards(reviews).length;
+  const [captureFor, setCaptureFor] = useState<string | null>(null);
   const [mode, setMode] = useState<PickMode>(() => readSession<PickMode>(`${PICK_KEY}:mode`, "smart"));
   const [pickId, setPickId] = useState<string | null>(() => readSession<string | null>(PICK_KEY, null));
   const [rated, setRated] = useState<Rating | null>(null);
@@ -72,17 +118,20 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
   const pick = problems.find((p) => p.id === pickId) ?? null;
 
   function draw(nextMode = mode) {
-    const next = pickProblem(pool, stats, nextMode, { excludeId: pickId });
+    const avoidTopic = problems.find((p) => p.id === pickId)?.topic ?? null;
+    const next = pickProblem(pool, stats, nextMode, { excludeId: pickId, weakness, avoidTopic });
     setPickId(next?.id ?? null);
     setRated(null);
+    setCaptureFor(null);
     setDrawCount((n) => n + 1);
     sessionStorage.setItem(PICK_KEY, JSON.stringify(next?.id ?? null));
   }
 
   function rate(r: Rating) {
     if (!pick) return;
-    rateProblem(pick.id, r);
+    const attemptId = rateProblem(pick.id, r);
     setRated(r);
+    setCaptureFor(needsReflection(r) ? attemptId : null);
   }
 
   function undo() {
@@ -90,6 +139,7 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
     const latest = useStore.getState().attempts.find((a) => a.problemId === pick.id);
     if (latest) removeAttempt(latest.id);
     setRated(null);
+    setCaptureFor(null);
   }
 
   const stat = pick ? stats.get(pick.id) : undefined;
@@ -160,12 +210,30 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
         </div>
       )}
 
+      {pick && rated && captureFor && needsReflection(rated) && (
+        <MistakeCapture
+          problemId={pick.id}
+          rating={rated}
+          attemptId={captureFor}
+          onDone={(saved) => {
+            setCaptureFor(null);
+            if (saved) toast("Saved. It’ll come back for review tomorrow.");
+          }}
+        />
+      )}
+
       <div className="draw__footer">
         <span className="small muted">
           {learnt.length > 0 && (
             <>
               {PICK_MODES.find((m) => m.id === mode)!.hint}.
               <br />
+              {dueCount > 0 && (
+                <>
+                  {dueCount} review{dueCount === 1 ? "" : "s"} due above: they come first.
+                  <br />
+                </>
+              )}
               {`${candidates.length} of ${pool.length} problems across ${learnt.length} topic${learnt.length === 1 ? "" : "s"}`}
             </>
           )}
@@ -362,11 +430,12 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
   );
 }
 
-function ProblemRow({ problem, stat }: { problem: Problem; stat: ProblemStat | undefined }) {
+export function ProblemRow({ problem, stat, note }: { problem: Problem; stat: ProblemStat | undefined; note?: ReactNode }) {
   const rateProblem = useStore((s) => s.rateProblem);
   const removeCustom = useStore((s) => s.removeCustomProblem);
   const toast = useToast((s) => s.show);
   const [rating, setRating] = useState(false);
+  const [capture, setCapture] = useState<{ attemptId: string; rating: "hard" | "failed" } | null>(null);
   const last = stat?.last;
 
   return (
@@ -380,6 +449,7 @@ function ProblemRow({ problem, stat }: { problem: Problem; stat: ProblemStat | u
           {problem.difficulty}
           {problem.custom && <span className="muted"> · custom</span>}
         </span>
+        {note && <span className="small muted">{note}</span>}
       </span>
       <span className="problem__history">
         {last ? (
@@ -395,8 +465,11 @@ function ProblemRow({ problem, stat }: { problem: Problem; stat: ProblemStat | u
         <button
           type="button"
           className={`btn btn--sm ${rating ? "" : "btn--ghost"}`}
-          aria-expanded={rating}
-          onClick={() => setRating((r) => !r)}
+          aria-expanded={rating || capture !== null}
+          onClick={() => {
+            setRating((r) => !r);
+            setCapture(null);
+          }}
         >
           Rate
         </button>
@@ -420,9 +493,23 @@ function ProblemRow({ problem, stat }: { problem: Problem; stat: ProblemStat | u
             compact
             label={`Rate ${problem.title}`}
             onRate={(r) => {
-              rateProblem(problem.id, r);
+              const attemptId = rateProblem(problem.id, r);
               setRating(false);
-              toast(`${problem.title}: ${r}`);
+              if (needsReflection(r)) setCapture({ attemptId, rating: r });
+              else toast(`${problem.title}: ${r}`);
+            }}
+          />
+        </div>
+      )}
+      {capture && (
+        <div className="problem__rate">
+          <MistakeCapture
+            problemId={problem.id}
+            rating={capture.rating}
+            attemptId={capture.attemptId}
+            onDone={(saved) => {
+              setCapture(null);
+              toast(saved ? `${problem.title}: ${capture.rating}, note saved` : `${problem.title}: ${capture.rating}`);
             }}
           />
         </div>
@@ -433,8 +520,12 @@ function ProblemRow({ problem, stat }: { problem: Problem; stat: ProblemStat | u
 
 function RecentAttempts({ problems }: { problems: Problem[] }) {
   const attempts = useStore((s) => s.attempts);
+  const mistakes = useStore((s) => s.mistakes);
   const removeAttempt = useStore((s) => s.removeAttempt);
+  const toast = useToast((s) => s.show);
+  const [noting, setNoting] = useState<string | null>(null);
   const byId = useMemo(() => new Map(problems.map((p) => [p.id, p])), [problems]);
+  const noted = useMemo(() => new Set(mistakes.map((m) => m.attemptId)), [mistakes]);
   const recent = attempts.slice(0, 12);
 
   return (
@@ -453,15 +544,47 @@ function RecentAttempts({ problems }: { problems: Problem[] }) {
                 {byId.get(a.problemId)?.title ?? a.problemId}
                 <span className="muted"> · {relativeDay(a.at)}</span>
               </span>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Delete this attempt"
-                title="Delete this attempt"
-                onClick={() => removeAttempt(a.id)}
-              >
-                ✕
-              </button>
+              <span className="row" style={{ gap: 0, flexWrap: "nowrap" }}>
+                {needsReflection(a.rating) &&
+                  (noted.has(a.id) ? (
+                    <span className="log__noted" title="Note in your mistake log">
+                      ✎
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="icon-btn log__add-note"
+                      aria-label="Note what went wrong"
+                      title="Note what went wrong"
+                      aria-expanded={noting === a.id}
+                      onClick={() => setNoting((n) => (n === a.id ? null : a.id))}
+                    >
+                      +✎
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Delete this attempt"
+                  title="Delete this attempt"
+                  onClick={() => removeAttempt(a.id)}
+                >
+                  ✕
+                </button>
+              </span>
+              {noting === a.id && needsReflection(a.rating) && (
+                <div className="log__capture">
+                  <MistakeCapture
+                    problemId={a.problemId}
+                    rating={a.rating}
+                    attemptId={a.id}
+                    onDone={(saved) => {
+                      setNoting(null);
+                      if (saved) toast("Saved to your mistake log");
+                    }}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

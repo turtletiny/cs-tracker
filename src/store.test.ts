@@ -245,3 +245,30 @@ describe("migrateData (names on pillars)", () => {
     expect(migrateData(out)).toEqual(out);
   });
 });
+
+describe("mistake log", () => {
+  beforeEach(() => useStore.getState().resetAll());
+
+  it("keeps your note when its attempt is deleted, and drops notes with a deleted problem", () => {
+    const s = useStore.getState();
+    s.addCustomProblem({ title: "Mine", url: "https://leetcode.com/problems/mine/", topic: "graphs", difficulty: "Medium" });
+    const custom = useStore.getState().customProblems[0]!.id;
+    const attemptId = s.rateProblem("two-sum", "failed");
+    s.addMistake({ problemId: "two-sum", attemptId, outcome: "solution", tags: ["pattern"], note: "", insight: "hash map of complements" });
+    s.addMistake({ problemId: custom, attemptId: null, outcome: null, tags: ["edge-case"], note: "", insight: "" });
+
+    s.removeAttempt(attemptId);
+    expect(useStore.getState().mistakes.find((m) => m.problemId === "two-sum")).toMatchObject({
+      attemptId: null,
+      insight: "hash map of complements",
+    });
+
+    s.removeCustomProblem(custom);
+    expect(useStore.getState().mistakes.map((m) => m.problemId)).toEqual(["two-sum"]);
+  });
+
+  it("gives older saves and backups an empty log", () => {
+    const { mistakes: _m, ...old } = createInitialData();
+    expect(migrateData(old as AppData).mistakes).toEqual([]);
+  });
+});

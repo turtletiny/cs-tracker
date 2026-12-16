@@ -161,3 +161,34 @@ export interface Attempt {
   /** ISO timestamp */
   at: string;
 }
+
+/** Why an attempt went wrong. Labels live in lib/mistakes.ts. */
+export type MistakeTag =
+  | "pattern"
+  | "implementation"
+  | "edge-case"
+  | "complexity"
+  | "off-by-one"
+  | "misread"
+  | "time"
+  | "language"
+  | "gave-up";
+
+/** Finer detail on how a hard or failed attempt ended. Optional. */
+export type MistakeOutcome = "hints" | "struggled" | "partial" | "solution";
+
+/** One entry in the mistake log, written right after a hard or failed attempt. */
+export interface MistakeEntry {
+  id: string;
+  problemId: string;
+  /** The attempt it was written for, or null if that attempt was deleted. */
+  attemptId: string | null;
+  /** ISO timestamp */
+  at: string;
+  outcome: MistakeOutcome | null;
+  tags: MistakeTag[];
+  /** What went wrong, in your own words. */
+  note: string;
+  /** The key insight missed, or what to do differently next time. */
+  insight: string;
+}

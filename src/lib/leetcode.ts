@@ -1,4 +1,4 @@
-import type { Attempt, Problem, Rating } from "../types";
+import type { Attempt, Problem, Rating, TopicId } from "../types";
 
 export const RATINGS: { id: Rating; label: string; hint: string }[] = [
   { id: "easy", label: "Easy", hint: "Solved quickly, no hints" },
@@ -30,7 +30,7 @@ export function buildStats(attempts: Attempt[]): Map<string, ProblemStat> {
 export type PickMode = "smart" | "new" | "review" | "any";
 
 export const PICK_MODES: { id: PickMode; label: string; hint: string }[] = [
-  { id: "smart", label: "Smart", hint: "Favours unseen problems and ones you struggled with" },
+  { id: "smart", label: "Smart", hint: "Favours unseen problems, ones you struggled with and topics in your mistake log, and mixes topics" },
   { id: "new", label: "Unseen", hint: "Only problems you haven’t attempted" },
   { id: "review", label: "Review", hint: "Only problems last rated hard or failed" },
   { id: "any", label: "Any", hint: "Uniformly random" },
@@ -59,11 +59,26 @@ export function candidatesFor(pool: Problem[], stats: Map<string, ProblemStat>, 
   }
 }
 
+export interface SmartOptions {
+  /** 0–1 per topic, from the mistake log; those topics come up more. */
+  weakness?: Map<TopicId, number>;
+  /** The topic just drawn; it comes up less, so practice stays interleaved. */
+  avoidTopic?: TopicId | null;
+}
+
+/** Smart-mode weight once the mistake log and the last topic are taken into account. */
+export function smartWeight(problem: Problem, stat: ProblemStat | undefined, now: number, opts: SmartOptions = {}): number {
+  let w = weightFor(stat, now);
+  w *= 1 + (opts.weakness?.get(problem.topic) ?? 0);
+  if (opts.avoidTopic && problem.topic === opts.avoidTopic) w *= 0.3;
+  return w;
+}
+
 export function pickProblem(
   pool: Problem[],
   stats: Map<string, ProblemStat>,
   mode: PickMode,
-  opts: { excludeId?: string | null; random?: () => number; now?: number } = {},
+  opts: { excludeId?: string | null; random?: () => number; now?: number } & SmartOptions = {},
 ): Problem | null {
   const random = opts.random ?? Math.random;
   const now = opts.now ?? Date.now();
@@ -77,7 +92,7 @@ export function pickProblem(
     return candidates[Math.floor(random() * candidates.length)] ?? null;
   }
 
-  const weights = candidates.map((p) => weightFor(stats.get(p.id), now));
+  const weights = candidates.map((p) => smartWeight(p, stats.get(p.id), now, opts));
   const total = weights.reduce((a, b) => a + b, 0);
   let r = random() * total;
   for (let i = 0; i < candidates.length; i++) {

@@ -12,6 +12,7 @@ import type {
   Book,
   ChecklistId,
   ChecklistItem,
+  MistakeEntry,
   PillarId,
   PillarState,
   Problem,
@@ -32,6 +33,8 @@ export interface AppData {
   checklist: ChecklistItem[];
   customProblems: Problem[];
   attempts: Attempt[];
+  /** Why attempts went wrong, in your words. Newest first. */
+  mistakes: MistakeEntry[];
   learntTopics: TopicId[];
   stories: Story[];
   schedule: ScheduleBlock[];
@@ -80,8 +83,13 @@ interface Actions {
   removeChecklistItem: (id: string) => void;
 
   toggleTopic: (topic: TopicId) => void;
-  rateProblem: (problemId: string, rating: Rating) => void;
+  /** Returns the new attempt’s id. */
+  rateProblem: (problemId: string, rating: Rating) => string;
+  /** Your mistake notes stay; they’re just no longer tied to the attempt. */
   removeAttempt: (id: string) => void;
+  addMistake: (entry: Omit<MistakeEntry, "id" | "at"> & { at?: string }) => string;
+  updateMistake: (id: string, patch: Partial<Omit<MistakeEntry, "id" | "problemId">>) => void;
+  removeMistake: (id: string) => void;
   addCustomProblem: (problem: Omit<Problem, "id" | "custom">) => void;
   removeCustomProblem: (id: string) => void;
 
@@ -181,6 +189,7 @@ export function createInitialData(): AppData {
     checklist: [...seedChecklist("dsa", DSA_CHECKLIST), ...seedChecklist("system-design", SYSTEM_DESIGN_CHECKLIST)],
     customProblems: [],
     attempts: [],
+    mistakes: [],
     learntTopics: [...DEFAULT_LEARNT_TOPICS],
     stories: [],
     schedule: [],
@@ -189,9 +198,9 @@ export function createInitialData(): AppData {
 }
 
 export function pickData(state: AppState): AppData {
-  const { pillars, pillarOrder, books, checklist, customProblems, attempts, learntTopics, stories, schedule, scheduleDone } =
+  const { pillars, pillarOrder, books, checklist, customProblems, attempts, mistakes, learntTopics, stories, schedule, scheduleDone } =
     state;
-  return { pillars, pillarOrder, books, checklist, customProblems, attempts, learntTopics, stories, schedule, scheduleDone };
+  return { pillars, pillarOrder, books, checklist, customProblems, attempts, mistakes, learntTopics, stories, schedule, scheduleDone };
 }
 
 type LegacyBook = Book & { totalPages?: number | null; currentPage?: number };
@@ -204,7 +213,7 @@ type LegacyPillar = Omit<PillarState, "rungs" | "title" | "short" | "why"> &
   status?: "not-started" | "in-progress" | "done";
 };
 type LegacyChecklistItem = Omit<ChecklistItem, "list"> & { list?: ChecklistId };
-type LegacyData = Omit<AppData, "stories" | "schedule" | "scheduleDone" | "pillarOrder" | "pillars"> &
+type LegacyData = Omit<AppData, "stories" | "schedule" | "scheduleDone" | "pillarOrder" | "pillars" | "mistakes"> &
   Partial<AppData> & { pillars: Record<string, LegacyPillar | PillarState> };
 
 /**
@@ -318,6 +327,7 @@ export function migrateData(input: LegacyData): AppData {
     stories: input.stories ?? [],
     schedule: input.schedule ?? [],
     scheduleDone: input.scheduleDone ?? {},
+    mistakes: input.mistakes ?? [],
   };
 }
 
@@ -679,11 +689,28 @@ export const useStore = create<AppState>()(
             ? s.learntTopics.filter((t) => t !== topic)
             : [...s.learntTopics, topic],
         })),
-      rateProblem: (problemId, rating) =>
+      rateProblem: (problemId, rating) => {
+        const id = uid();
         set((s) => ({
-          attempts: [{ id: uid(), problemId, rating, at: new Date().toISOString() }, ...s.attempts],
+          attempts: [{ id, problemId, rating, at: new Date().toISOString() }, ...s.attempts],
+        }));
+        return id;
+      },
+      removeAttempt: (id) =>
+        set((s) => ({
+          attempts: s.attempts.filter((a) => a.id !== id),
+          mistakes: s.mistakes.some((m) => m.attemptId === id)
+            ? s.mistakes.map((m) => (m.attemptId === id ? { ...m, attemptId: null } : m))
+            : s.mistakes,
         })),
-      removeAttempt: (id) => set((s) => ({ attempts: s.attempts.filter((a) => a.id !== id) })),
+      addMistake: (entry) => {
+        const id = uid();
+        set((s) => ({ mistakes: [{ ...entry, id, at: entry.at ?? new Date().toISOString() }, ...s.mistakes] }));
+        return id;
+      },
+      updateMistake: (id, patch) =>
+        set((s) => ({ mistakes: s.mistakes.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+      removeMistake: (id) => set((s) => ({ mistakes: s.mistakes.filter((m) => m.id !== id) })),
       addCustomProblem: (problem) =>
         set((s) => ({
           customProblems: [...s.customProblems, { ...problem, id: `custom-${uid()}`, custom: true }],
@@ -692,6 +719,7 @@ export const useStore = create<AppState>()(
         set((s) => ({
           customProblems: s.customProblems.filter((p) => p.id !== id),
           attempts: s.attempts.filter((a) => a.problemId !== id),
+          mistakes: s.mistakes.filter((m) => m.problemId !== id),
         })),
 
       addStory: (title, themes) =>

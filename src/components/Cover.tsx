@@ -13,6 +13,11 @@ interface Props {
   className?: string;
 }
 
+/** Root-relative paths (e.g. "/covers/x.jpg", stored in saved data) must respect the deploy base path. */
+function resolveSrc(src: string) {
+  return src.startsWith("/") && !src.startsWith("//") ? import.meta.env.BASE_URL + src.slice(1) : src;
+}
+
 /** Book cover with a typographic fallback when there's no image or it fails to load. */
 export function Cover({ src, title, author, className = "" }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -34,7 +39,7 @@ export function Cover({ src, title, author, className = "" }: Props) {
 
   return (
     <div className={`cover ${className}`}>
-      <img src={src} alt={`Cover of ${title}`} loading="lazy" onError={() => setFailedSrc(src)} />
+      <img src={resolveSrc(src)} alt={`Cover of ${title}`} loading="lazy" onError={() => setFailedSrc(src)} />
     </div>
   );
 }

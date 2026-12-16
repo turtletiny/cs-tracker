@@ -6,6 +6,7 @@ import { todayISO } from "./lib/util";
 import { BookPage } from "./pages/BookPage";
 import { BooksPage } from "./pages/BooksPage";
 import { LeetCodePage } from "./pages/LeetCodePage";
+import { MistakesPage } from "./pages/MistakesPage";
 import { NotFound } from "./pages/NotFound";
 import { PillarPage } from "./pages/PillarPage";
 import { SchedulePage } from "./pages/SchedulePage";
@@ -14,13 +15,14 @@ import { isAppData, pickData, useStore } from "./store";
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<RoadmapsPage />} />
           <Route path="pillar/:id" element={<PillarPage />} />
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="leetcode" element={<LeetCodePage />} />
+          <Route path="leetcode/mistakes" element={<MistakesPage />} />
           <Route path="books" element={<BooksPage />} />
           <Route path="books/:id" element={<BookPage />} />
           <Route path="*" element={<NotFound />} />

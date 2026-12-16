@@ -28,19 +28,18 @@ describe("migrateData (pages → chapters)", () => {
   });
 });
 
-/** Shape of a v2 save: manual pillar status, no interview pillar, no checklist lists. */
+/** Shape of a v2 save: manual pillar status, no checklist lists. */
 function v2Data() {
   const data = createInitialData();
-  const { interview: _i, ...pillars } = data.pillars;
   return {
     pillars: Object.fromEntries(
-      Object.entries(pillars).map(([id, p]) => {
+      Object.entries(data.pillars).map(([id, p]) => {
         const { rungs: _r, ...rest } = p;
         return [id, { ...rest, status: id === "math" ? "done" : "not-started" }];
       }),
     ),
-    books: data.books.filter((b) => b.id !== "book-interview"),
-    checklist: data.checklist.filter((c) => c.list === "dsa").map(({ list: _l, ...c }) => c),
+    books: data.books,
+    checklist: data.checklist.map(({ list: _l, ...c }) => c),
     customProblems: [],
     attempts: [],
     learntTopics: [],
@@ -48,17 +47,14 @@ function v2Data() {
 }
 
 describe("migrateData (roadmap → skills)", () => {
-  it("seeds ladders, keeps done pillars done and adds the interview pillar", () => {
+  it("seeds ladders and keeps done pillars done", () => {
     const out = migrateData(v2Data());
     expect(out.pillars.math!.rungs.length).toBeGreaterThan(0);
     expect(out.pillars.math!.rungs.every((r) => r.doneAt)).toBe(true);
     expect(out.pillars.os!.rungs.some((r) => r.doneAt)).toBe(false);
     expect(out.pillars.os).not.toHaveProperty("status");
-    expect(out.pillars.interview!.rungs.some((r) => r.track === "Behavioural")).toBe(true);
-    expect(out.books.some((b) => b.id === "book-interview")).toBe(true);
-    expect(out.checklist.some((c) => c.list === "system-design")).toBe(true);
+    expect(out.pillars.algorithms!.rungs.some((r) => r.track === "LeetCode")).toBe(true);
     expect(out.checklist.filter((c) => c.list === "dsa").length).toBeGreaterThan(0);
-    expect(out.stories).toEqual([]);
     expect(out.schedule).toEqual([]);
   });
 
@@ -270,5 +266,119 @@ describe("mistake log", () => {
   it("gives older saves and backups an empty log", () => {
     const { mistakes: _m, ...old } = createInitialData();
     expect(migrateData(old as AppData).mistakes).toEqual([]);
+  });
+});
+
+/** Shape of a v5 save: an interview pillar with a LeetCode track, stories and a system design checklist. */
+function v5Data() {
+  const data = createInitialData();
+  const { rungs: algoRungs, icon: _icon, ...algorithms } = data.pillars.algorithms!;
+  const neetcode = algoRungs.find((r) => r.track === "LeetCode")!;
+  const rung = (label: string, track: string, extra = {}) => ({
+    ...neetcode,
+    id: label,
+    label,
+    track,
+    url: "",
+    chapters: null,
+    chaptersDone: 0,
+    unit: "chapter",
+    chapterTitles: [],
+    startedAt: null,
+    ...extra,
+  });
+  return {
+    ...data,
+    pillars: {
+      ...data.pillars,
+      algorithms: { ...algorithms, rungs: algoRungs.filter((r) => r.track !== "LeetCode") },
+      interview: {
+        id: "interview",
+        title: "Interviewing",
+        short: "Interviewing",
+        why: "",
+        bookId: "book-interview",
+        notes: "",
+        resources: [],
+        rungs: [
+          { ...neetcode, chaptersDone: 4, startedAt: "2026-11-01T00:00:00.000Z", related: ["algorithms"] },
+          rung("Timed mock coding interview", "LeetCode"),
+          rung("Mock behavioural interview", "Behavioural"),
+        ],
+      },
+      distributed: {
+        ...data.pillars.distributed!,
+        rungs: data.pillars.distributed!.rungs.map((r) => ({ ...r, related: [...r.related, "interview"] })),
+      },
+    },
+    pillarOrder: [...data.pillarOrder, "interview"],
+    books: [
+      ...data.books,
+      { ...data.books[0]!, id: "book-interview", title: "System Design Interview", pillarId: "interview" },
+    ],
+    checklist: [...data.checklist, { id: "sd1", list: "system-design", group: "Classic designs", label: "URL shortener", doneAt: null }],
+    stories: [{ id: "s1", title: "A story", themes: [], notes: "", practisedAt: null, createdAt: "" }],
+    schedule: [
+      { id: "b1", start: "12:30", end: "13:00", label: "One LeetCode problem", pillarId: "interview", days: [1] },
+      { id: "b2", start: "09:00", end: "11:00", label: "System design practice", pillarId: "interview", days: [6] },
+    ],
+  } as unknown as AppData;
+}
+
+describe("migrateData (interview pillar → LeetCode track)", () => {
+  it("moves the LeetCode track into Algorithms with its progress and drops the rest", () => {
+    const out = migrateData(v5Data());
+    expect(out.pillars).not.toHaveProperty("interview");
+    expect(out.pillarOrder).not.toContain("interview");
+
+    const leetcode = out.pillars.algorithms!.rungs.filter((r) => r.track === "LeetCode");
+    expect(leetcode.map((r) => r.label)).toEqual(["NeetCode 150", "Timed mock coding interview"]);
+    expect(leetcode[0]).toMatchObject({ chaptersDone: 4, startedAt: "2026-11-01T00:00:00.000Z", related: [] });
+    expect(out.pillars.distributed!.rungs.every((r) => !r.related.includes("interview"))).toBe(true);
+
+    expect(out.books.some((b) => b.id === "book-interview")).toBe(false);
+    expect(out.checklist.every((c) => c.list === "dsa")).toBe(true);
+    expect(out).not.toHaveProperty("stories");
+    expect(out.schedule.map((b) => b.pillarId)).toEqual(["algorithms", null]);
+    expect(out.pillars.algorithms!.icon).toBe("tree");
+  });
+
+  it("keeps the interview book if you’ve started it, unfiled", () => {
+    const data = v5Data();
+    data.books = data.books.map((b) => (b.id === "book-interview" ? { ...b, status: "reading", currentChapter: 3 } : b));
+    const book = migrateData(data).books.find((b) => b.id === "book-interview");
+    expect(book).toMatchObject({ pillarId: null, currentChapter: 3 });
+  });
+
+  it("is idempotent", () => {
+    const once = migrateData(v5Data());
+    expect(migrateData(once)).toEqual(once);
+  });
+});
+
+describe("tracks", () => {
+  beforeEach(() => useStore.setState(createInitialData()));
+  const rungs = () => useStore.getState().pillars.algorithms!.rungs;
+
+  it("renames a track across all its resources", () => {
+    useStore.getState().renameTrack("algorithms", "LeetCode", "Practice");
+    expect(rungs().some((r) => r.track === "LeetCode")).toBe(false);
+    expect(rungs().filter((r) => r.track === "Practice").map((r) => r.label)).toEqual(["NeetCode 150"]);
+  });
+
+  it("ignores blank names", () => {
+    const before = rungs();
+    useStore.getState().renameTrack("algorithms", "LeetCode", "  ");
+    expect(rungs()).toBe(before);
+  });
+
+  it("makes a track sequential, after the main resources", () => {
+    const { addRung, mergeTrack } = useStore.getState();
+    addRung("algorithms", { label: "Grind 75", track: "LeetCode" });
+    addRung("algorithms", { label: "CLRS" });
+    mergeTrack("algorithms", "LeetCode");
+    const labels = rungs().map((r) => r.label);
+    expect(rungs().every((r) => r.track === "")).toBe(true);
+    expect(labels.slice(-3)).toEqual(["CLRS", "NeetCode 150", "Grind 75"]);
   });
 });

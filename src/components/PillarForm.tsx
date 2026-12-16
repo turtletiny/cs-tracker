@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PillarInfo } from "../store";
+import { DEFAULT_ICON, ICON_NAMES, PillarIcon } from "./PillarIcon";
 
 interface Props {
   initial?: Partial<PillarInfo>;
@@ -9,11 +10,12 @@ interface Props {
   children?: React.ReactNode;
 }
 
-/** Name, short name and description of a pillar — for adding one or renaming it. */
+/** Name, short name, icon and description of a pillar — for adding one or renaming it. */
 export function PillarForm({ initial = {}, submitLabel, onSubmit, onCancel, children }: Props) {
   const [title, setTitle] = useState(initial.title ?? "");
   const [short, setShort] = useState(initial.short ?? "");
   const [why, setWhy] = useState(initial.why ?? "");
+  const [icon, setIcon] = useState(initial.icon ?? DEFAULT_ICON);
   const valid = title.trim() !== "";
 
   return (
@@ -22,7 +24,7 @@ export function PillarForm({ initial = {}, submitLabel, onSubmit, onCancel, chil
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
-        onSubmit({ title: title.trim(), short: short.trim() || title.trim(), why: why.trim() });
+        onSubmit({ title: title.trim(), short: short.trim() || title.trim(), why: why.trim(), icon });
       }}
       onKeyDown={(e) => e.key === "Escape" && onCancel()}
     >
@@ -59,6 +61,25 @@ export function PillarForm({ initial = {}, submitLabel, onSubmit, onCancel, chil
           placeholder="One line to remind yourself why you’re learning this"
         />
       </label>
+      <fieldset className="field pillar-form__wide icon-pick">
+        <legend>Icon</legend>
+        <div className="icon-pick__options">
+          {ICON_NAMES.map((name) => (
+            <label key={name} className="icon-pick__option" title={name}>
+              <input
+                type="radio"
+                name="pillar-icon"
+                className="visually-hidden"
+                value={name}
+                checked={icon === name}
+                onChange={() => setIcon(name)}
+              />
+              <PillarIcon name={name} />
+              <span className="visually-hidden">{name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="form-actions pillar-form__wide">
         <button className="btn btn--primary btn--sm" type="submit" disabled={!valid}>
           {submitLabel}

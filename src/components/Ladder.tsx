@@ -10,24 +10,37 @@ import { Pips } from "./Pips";
 import { ProgressBar } from "./ProgressBar";
 import { useToast } from "./Toast";
 
-/** Editable list of the resources on a pillar’s roadmap, optionally split into tracks. */
+/** The main sequence: resources without a track, done one after another. */
+export const MAIN_TRACK_LABEL = "Main sequence";
+
+/** Stands in for a track name that hasn’t been typed yet. */
+const NEW_TRACK = "\u0000new";
+
+/**
+ * Editable list of the resources on a pillar’s roadmap. Resources without a
+ * track form the main sequence; each named track runs alongside it.
+ */
 export function Ladder({ pillarId }: { pillarId: PillarId }) {
   const pillar = useStore((s) => s.pillars[pillarId]);
   const bookById = useBookMap();
-  // null = closed; otherwise the track the new step goes in ("" for none).
+  // null = closed; otherwise the track the new step goes in ("" for the main sequence, NEW_TRACK for a new one).
   const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const addRung = useStore((s) => s.addRung);
+  const mergeTrack = useStore((s) => s.mergeTrack);
+  const toast = useToast((s) => s.show);
   if (!pillar) return null;
   const summary = summarize(pillar, bookById);
 
   const trackNames = [...new Set(pillar.rungs.map((r) => r.track))].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0));
   const grouped = trackNames.some(Boolean);
+  const statusOf = (r: Rung) => rungStatus(r, r.bookId ? bookById.get(r.bookId) : null);
 
   const form = (track: string) => (
     <RungForm
       pillarId={pillarId}
       initial={{ track }}
-      submitLabel="Add resource"
+      submitLabel={track === NEW_TRACK ? "Start track" : "Add resource"}
       onSubmit={(rung) => {
         addRung(pillarId, rung);
         setAddingTo(null);
@@ -35,6 +48,19 @@ export function Ladder({ pillarId }: { pillarId: PillarId }) {
       onCancel={() => setAddingTo(null)}
     />
   );
+
+  function makeSequential(track: string) {
+    const before = useStore.getState().pillars[pillarId]?.rungs ?? [];
+    mergeTrack(pillarId, track);
+    toast(`“${track}” is now part of the main sequence`, {
+      label: "Undo",
+      run: () =>
+        useStore.setState((s) => {
+          const p = s.pillars[pillarId];
+          return p ? { pillars: { ...s.pillars, [pillarId]: { ...p, rungs: before } } } : {};
+        }),
+    });
+  }
 
   return (
     <section aria-labelledby="steps-h" className="ladder-section">
@@ -45,14 +71,27 @@ export function Ladder({ pillarId }: { pillarId: PillarId }) {
             {summary.level} of {summary.max} finished
           </span>
           {addingTo === null && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAddingTo("")}>
-              + Add resource
-            </button>
+            <>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAddingTo("")}>
+                + Add resource
+              </button>
+              {pillar.rungs.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  title="A track runs alongside the main sequence, so you can work on both at once"
+                  onClick={() => setAddingTo(NEW_TRACK)}
+                >
+                  + New track
+                </button>
+              )}
+            </>
           )}
         </span>
       </div>
 
-      {addingTo === "" && form("")}
+      {/* With tracks, the main sequence gets its form under its own heading — if it has one yet. */}
+      {addingTo === "" && !(grouped && trackNames.includes("")) && form("")}
 
       {pillar.rungs.length === 0 && addingTo === null && (
         <div className="empty">
@@ -69,25 +108,54 @@ export function Ladder({ pillarId }: { pillarId: PillarId }) {
 
       {trackNames.map((track) => {
         const rungs = pillar.rungs.filter((r) => r.track === track);
-        const t = summary.tracks.find((x) => x.name === track);
+        const name = track || MAIN_TRACK_LABEL;
         return (
-          <div key={track || "_"} className="track">
-            {grouped && track && t && (
+          <div key={track || "_"} className="track" data-main={!track || undefined}>
+            {grouped && (
               <div className="track__head">
-                <h3>{track}</h3>
-                <Pips steps={rungs.map((r) => rungStatus(r, r.bookId ? bookById.get(r.bookId) : null))} label={track} />
+                {renaming === track && track ? (
+                  <TrackRename
+                    pillarId={pillarId}
+                    track={track}
+                    onDone={() => setRenaming(null)}
+                  />
+                ) : (
+                  <h3>
+                    {name}
+                    {track && <span className="track__kind">parallel</span>}
+                  </h3>
+                )}
+                <Pips steps={rungs.map(statusOf)} label={name} />
                 <span className="small muted num">
-                  {t.level}/{t.max}
+                  {rungs.filter((r) => r.doneAt).length}/{rungs.length}
                 </span>
-                {addingTo === null && (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={`Add a resource to ${track}`}
-                    onClick={() => setAddingTo(track)}
-                  >
-                    +
-                  </button>
+                {addingTo === null && renaming === null && (
+                  <span className="track__tools">
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Add a resource to ${name}`}
+                      title="Add a resource"
+                      onClick={() => setAddingTo(track)}
+                    >
+                      +
+                    </button>
+                    {track && (
+                      <>
+                        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRenaming(track)}>
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          title="Fold this track into the main sequence, after what’s already there"
+                          onClick={() => makeSequential(track)}
+                        >
+                          Make sequential
+                        </button>
+                      </>
+                    )}
+                  </span>
                 )}
               </div>
             )}
@@ -96,11 +164,51 @@ export function Ladder({ pillarId }: { pillarId: PillarId }) {
                 <RungRow key={r.id} pillarId={pillarId} rung={r} n={i + 1} first={i === 0} last={i === rungs.length - 1} />
               ))}
             </ol>
-            {addingTo === track && track !== "" && form(track)}
+            {addingTo === track && grouped && form(track)}
           </div>
         );
       })}
+
+      {addingTo === NEW_TRACK && (
+        <div className="track">
+          <div className="track__head">
+            <h3>New track</h3>
+          </div>
+          {form(NEW_TRACK)}
+        </div>
+      )}
     </section>
+  );
+}
+
+function TrackRename({ pillarId, track, onDone }: { pillarId: PillarId; track: string; onDone: () => void }) {
+  const renameTrack = useStore((s) => s.renameTrack);
+  const [name, setName] = useState(track);
+  return (
+    <form
+      className="track__rename"
+      onSubmit={(e) => {
+        e.preventDefault();
+        renameTrack(pillarId, track, name);
+        onDone();
+      }}
+      onKeyDown={(e) => e.key === "Escape" && onDone()}
+    >
+      <input
+        className="input"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        aria-label={`New name for ${track}`}
+        maxLength={40}
+        autoFocus
+      />
+      <button className="btn btn--primary btn--sm" type="submit" disabled={!name.trim()}>
+        Save
+      </button>
+      <button className="btn btn--ghost btn--sm" type="button" onClick={onDone}>
+        Cancel
+      </button>
+    </form>
   );
 }
 
@@ -249,10 +357,14 @@ function RungForm({
 }) {
   const books = useStore((s) => s.books);
   const tracks = useStore((s) => [...new Set((s.pillars[pillarId]?.rungs ?? []).map((r) => r.track).filter(Boolean))].join("\n"));
+  const trackList = tracks.split("\n").filter(Boolean);
   const otherPillars = usePillarList().filter((p) => p.id !== pillarId);
   const [label, setLabel] = useState(initial.label ?? "");
   const [url, setUrl] = useState(initial.url ?? "");
-  const [track, setTrack] = useState(initial.track ?? "");
+  const startsNew = initial.track === NEW_TRACK;
+  // The track picked from the list, or NEW_TRACK while a new one is being named.
+  const [track, setTrack] = useState(startsNew ? NEW_TRACK : (initial.track ?? ""));
+  const [newTrack, setNewTrack] = useState("");
   const [bookId, setBookId] = useState(initial.bookId ?? "");
   const [related, setRelated] = useState<PillarId[]>(initial.related ?? []);
   const [chapters, setChapters] = useState(initial.chapters ? String(initial.chapters) : "");
@@ -261,8 +373,8 @@ function RungForm({
   const linkedBook = books.find((b) => b.id === bookId);
   const normalized = normalizeUrl(url);
   const urlOk = normalized === "" || isSafeUrl(normalized);
-  const valid = label.trim() !== "" && urlOk;
-  const listId = `tracks-${pillarId}`;
+  const trackName = track === NEW_TRACK ? newTrack.trim() : track;
+  const valid = label.trim() !== "" && urlOk && !(track === NEW_TRACK && !trackName);
 
   return (
     <form
@@ -275,7 +387,7 @@ function RungForm({
         onSubmit({
           label: label.trim(),
           url: normalized,
-          track: track.trim(),
+          track: trackName,
           bookId: bookId || null,
           related,
           chapters: count > 0 ? count : null,
@@ -301,23 +413,44 @@ function RungForm({
         </span>
         <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" inputMode="url" />
       </label>
-      <label className="field">
-        <span>
-          Track <span className="muted">(optional)</span>
-        </span>
-        <input
-          className="input"
-          value={track}
-          onChange={(e) => setTrack(e.target.value)}
-          list={listId}
-          placeholder="e.g. Rust"
-        />
-        <datalist id={listId}>
-          {tracks.split("\n").filter(Boolean).map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
-      </label>
+      {startsNew ? (
+        <label className="field">
+          Track name
+          <input
+            className="input"
+            value={newTrack}
+            onChange={(e) => setNewTrack(e.target.value)}
+            placeholder="e.g. LeetCode"
+            maxLength={40}
+          />
+        </label>
+      ) : (
+        <div className="field">
+          <label htmlFor={`track-${pillarId}`}>
+            Track <span className="muted">(parallel tracks run alongside the main one)</span>
+          </label>
+          <select id={`track-${pillarId}`} className="select" value={track} onChange={(e) => setTrack(e.target.value)}>
+            <option value="">{MAIN_TRACK_LABEL}</option>
+            {trackList.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+            <option value={NEW_TRACK}>New track…</option>
+          </select>
+          {track === NEW_TRACK && (
+            <input
+              className="input"
+              value={newTrack}
+              onChange={(e) => setNewTrack(e.target.value)}
+              placeholder="Name of the new track"
+              aria-label="Name of the new track"
+              maxLength={40}
+              autoFocus
+            />
+          )}
+        </div>
+      )}
       <label className="field">
         <span>
           Linked book <span className="muted">(progress counts)</span>

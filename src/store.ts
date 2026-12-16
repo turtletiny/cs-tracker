@@ -1,11 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { DSA_CHECKLIST } from "./data/dsaChecklist";
-import { SYSTEM_DESIGN_CHECKLIST } from "./data/interview";
 import { DEFAULT_LEARNT_TOPICS } from "./data/neetcode";
 import { BOOK_CHAPTERS } from "./data/chapters";
 import { EXTRA_BOOKS, PILLARS, seedFor, type BookSeed, type PillarSeed, type RungSeed } from "./data/pillars";
 import { SAMPLE_SCHEDULE } from "./data/schedule";
+import { DEFAULT_ICON } from "./components/PillarIcon";
 import { clamp, todayISO, uid } from "./lib/util";
 import type {
   Attempt,
@@ -21,7 +21,6 @@ import type {
   Resource,
   Rung,
   ScheduleBlock,
-  Story,
   TopicId,
 } from "./types";
 
@@ -36,7 +35,6 @@ export interface AppData {
   /** Why attempts went wrong, in your words. Newest first. */
   mistakes: MistakeEntry[];
   learntTopics: TopicId[];
-  stories: Story[];
   schedule: ScheduleBlock[];
   /** yyyy-mm-dd → ids of blocks ticked off that day */
   scheduleDone: Record<string, string[]>;
@@ -45,7 +43,7 @@ export interface AppData {
 export type RungInput = Pick<Rung, "label"> &
   Partial<Pick<Rung, "url" | "track" | "bookId" | "related" | "chapters" | "unit" | "chapterTitles">>;
 
-export type PillarInfo = Pick<PillarState, "title" | "short" | "why">;
+export type PillarInfo = Pick<PillarState, "title" | "short" | "why" | "icon">;
 
 interface Actions {
   /** Adds a pillar at the end and returns its id. */
@@ -65,6 +63,10 @@ interface Actions {
   updateRung: (id: PillarId, rungId: string, patch: Partial<Omit<Rung, "id">>) => void;
   removeRung: (id: PillarId, rungId: string) => void;
   moveRung: (id: PillarId, rungId: string, delta: -1 | 1) => void;
+  /** Renames a parallel track; renaming onto another track joins the two. */
+  renameTrack: (id: PillarId, from: string, to: string) => void;
+  /** Folds a parallel track into the main sequence, after the resources already in it. */
+  mergeTrack: (id: PillarId, track: string) => void;
   toggleRungDone: (id: PillarId, rungId: string) => void;
   /** Starting a book-linked step puts the book on the reading shelf; un-starting before reading any takes it off. */
   setRungStarted: (id: PillarId, rungId: string, started: boolean) => void;
@@ -92,10 +94,6 @@ interface Actions {
   removeMistake: (id: string) => void;
   addCustomProblem: (problem: Omit<Problem, "id" | "custom">) => void;
   removeCustomProblem: (id: string) => void;
-
-  addStory: (title: string, themes: string[]) => void;
-  updateStory: (id: string, patch: Partial<Omit<Story, "id" | "createdAt">>) => void;
-  removeStory: (id: string) => void;
 
   addBlock: (block: Omit<ScheduleBlock, "id">) => void;
   updateBlock: (id: string, patch: Partial<Omit<ScheduleBlock, "id">>) => void;
@@ -167,6 +165,7 @@ function seedPillar(seed: PillarSeed, now: string): PillarState {
     title: seed.title,
     short: seed.short,
     why: seed.why,
+    icon: seed.icon,
     bookId: `book-${seed.id}`,
     rungs: seedRungs(seed, now),
     resources: seed.resources.map((r) => ({ id: uid(), ...r })),
@@ -186,21 +185,19 @@ export function createInitialData(): AppData {
     pillars: Object.fromEntries(PILLARS.map((p) => [p.id, seedPillar(p, now)])) as Record<PillarId, PillarState>,
     pillarOrder: PILLARS.map((p) => p.id),
     books: BOOK_SEEDS.map((b) => seedBook(b, now)),
-    checklist: [...seedChecklist("dsa", DSA_CHECKLIST), ...seedChecklist("system-design", SYSTEM_DESIGN_CHECKLIST)],
+    checklist: seedChecklist("dsa", DSA_CHECKLIST),
     customProblems: [],
     attempts: [],
     mistakes: [],
     learntTopics: [...DEFAULT_LEARNT_TOPICS],
-    stories: [],
     schedule: [],
     scheduleDone: {},
   };
 }
 
 export function pickData(state: AppState): AppData {
-  const { pillars, pillarOrder, books, checklist, customProblems, attempts, mistakes, learntTopics, stories, schedule, scheduleDone } =
-    state;
-  return { pillars, pillarOrder, books, checklist, customProblems, attempts, mistakes, learntTopics, stories, schedule, scheduleDone };
+  const { pillars, pillarOrder, books, checklist, customProblems, attempts, mistakes, learntTopics, schedule, scheduleDone } = state;
+  return { pillars, pillarOrder, books, checklist, customProblems, attempts, mistakes, learntTopics, schedule, scheduleDone };
 }
 
 type LegacyBook = Book & { totalPages?: number | null; currentPage?: number };
@@ -212,9 +209,17 @@ type LegacyPillar = Omit<PillarState, "rungs" | "title" | "short" | "why"> &
   rungs?: LegacyRung[];
   status?: "not-started" | "in-progress" | "done";
 };
-type LegacyChecklistItem = Omit<ChecklistItem, "list"> & { list?: ChecklistId };
-type LegacyData = Omit<AppData, "stories" | "schedule" | "scheduleDone" | "pillarOrder" | "pillars" | "mistakes"> &
-  Partial<AppData> & { pillars: Record<string, LegacyPillar | PillarState> };
+type LegacyChecklistItem = Omit<ChecklistItem, "list"> & { list?: string };
+type LegacyData = Omit<AppData, "schedule" | "scheduleDone" | "pillarOrder" | "pillars" | "mistakes" | "checklist"> &
+  Partial<Omit<AppData, "checklist">> & {
+    pillars: Record<string, LegacyPillar | PillarState>;
+    checklist: LegacyChecklistItem[];
+    /** Behavioural stories, from the v3–v5 interview pillar. */
+    stories?: unknown;
+  };
+
+/** The interview pillar (v3–v5). v6 folded its LeetCode track into Algorithms and dropped the rest. */
+const OLD_INTERVIEW = "interview";
 
 /**
  * v1 tracked progress in pages; v2 tracks chapters. Seeded books get their
@@ -269,9 +274,7 @@ function upgradeRung(pillarId: PillarId, r: LegacyRung): Rung {
  */
 export function migrateData(input: LegacyData): AppData {
   const now = new Date().toISOString();
-  const hadInterview = "interview" in input.pillars;
-
-  const legacy = input.pillars as Record<string, LegacyPillar | undefined>;
+  const { [OLD_INTERVIEW]: interview, ...legacy } = input.pillars as Record<string, LegacyPillar | undefined>;
   const upgrade = (id: PillarId, raw: LegacyPillar, seed?: PillarSeed): PillarState => {
     const { status, rungs, ...rest } = raw;
     // v5 moved names onto each pillar so they can be renamed.
@@ -280,6 +283,8 @@ export function migrateData(input: LegacyData): AppData {
       title: rest.title ?? seed?.title ?? id,
       short: rest.short ?? seed?.short ?? rest.title ?? id,
       why: rest.why ?? seed?.why ?? "",
+      // v6 gave each pillar an icon.
+      icon: rest.icon ?? seed?.icon ?? DEFAULT_ICON,
     };
     if (rungs) return { ...named, rungs: rungs.map((r) => upgradeRung(id, r)) };
     const seeded = seed ? seedRungs(seed, now) : [];
@@ -299,6 +304,20 @@ export function migrateData(input: LegacyData): AppData {
     if (raw && !pillars[id]) pillars[id] = upgrade(id, raw);
   }
 
+  // The interview pillar’s LeetCode track, progress and all, becomes a track of its own in Algorithms.
+  const algorithms = pillars.algorithms;
+  if (interview?.rungs && algorithms) {
+    const moved = interview.rungs
+      .filter((r) => r.track === "LeetCode" && !algorithms.rungs.some((x) => x.label === r.label))
+      .map((r) => upgradeRung("algorithms", r));
+    pillars.algorithms = { ...algorithms, rungs: [...algorithms.rungs, ...moved] };
+  }
+  for (const [id, p] of Object.entries(pillars)) {
+    if (p.rungs.some((r) => r.related.some((x) => x === id || !pillars[x]))) {
+      pillars[id] = { ...p, rungs: p.rungs.map((r) => ({ ...r, related: r.related.filter((x) => x !== id && pillars[x]) })) };
+    }
+  }
+
   const pillarOrder = [
     ...(input.pillarOrder ?? PILLARS.map((p) => p.id)).filter((id) => pillars[id]),
     ...Object.keys(pillars).filter((id) => !(input.pillarOrder ?? PILLARS.map((p) => p.id)).includes(id)),
@@ -308,24 +327,35 @@ export function migrateData(input: LegacyData): AppData {
   const referenced = new Set(
     Object.values(pillars).flatMap((p) => [p.bookId, ...p.rungs.map((r) => r.bookId)]).filter((id): id is string => !!id),
   );
-  let books = migrateBooks(input.books).map((b) =>
-    b.chapterTitles === undefined && BOOK_CHAPTERS[b.id] ? { ...b, chapterTitles: BOOK_CHAPTERS[b.id] } : b,
-  );
+  let books = migrateBooks(input.books)
+    // The interview pillar’s book goes unless you’ve started it; otherwise it stays on your shelf, unfiled.
+    .filter((b) => !(b.id === "book-interview" && b.status === "want" && b.currentChapter === 0 && b.entries.length === 0))
+    .map((b) => (b.pillarId && !pillars[b.pillarId] ? { ...b, pillarId: null } : b))
+    .map((b) => (b.chapterTitles === undefined && BOOK_CHAPTERS[b.id] ? { ...b, chapterTitles: BOOK_CHAPTERS[b.id] } : b));
   for (const seed of BOOK_SEEDS) {
     if (referenced.has(seed.id) && !books.some((b) => b.id === seed.id)) books = [...books, seedBook(seed, now)];
   }
 
-  let checklist = (input.checklist as LegacyChecklistItem[]).map((c) => ({ ...c, list: c.list ?? "dsa" }));
-  if (!hadInterview) checklist = [...checklist, ...seedChecklist("system-design", SYSTEM_DESIGN_CHECKLIST)];
+  const checklist = input.checklist
+    .filter((c) => (c.list ?? "dsa") === "dsa")
+    .map((c) => ({ ...c, list: "dsa" as const }));
 
+  const schedule = (input.schedule ?? []).map((b) =>
+    b.pillarId === OLD_INTERVIEW
+      ? { ...b, pillarId: /leetcode|neetcode/i.test(b.label) ? "algorithms" : null }
+      : b.pillarId && !pillars[b.pillarId]
+        ? { ...b, pillarId: null }
+        : b,
+  );
+
+  const { stories: _stories, ...rest } = input;
   return {
-    ...input,
+    ...rest,
     books,
     pillars,
     pillarOrder,
     checklist,
-    stories: input.stories ?? [],
-    schedule: input.schedule ?? [],
+    schedule,
     scheduleDone: input.scheduleDone ?? {},
     mistakes: input.mistakes ?? [],
   };
@@ -501,7 +531,7 @@ export const useStore = create<AppState>()(
         set((s) => ({
           pillars: {
             ...s.pillars,
-            [id]: { id, ...info, custom: true, bookId: null, rungs: [], resources: [], notes: "" },
+            [id]: { id, icon: DEFAULT_ICON, ...info, custom: true, bookId: null, rungs: [], resources: [], notes: "" },
           },
           pillarOrder: [...s.pillarOrder, id],
         }));
@@ -576,6 +606,23 @@ export const useStore = create<AppState>()(
         set((s) => patchPillar(s, id, (p) => ({ ...p, rungs: p.rungs.filter((r) => r.id !== rungId) }))),
       moveRung: (id, rungId, delta) =>
         set((s) => patchPillar(s, id, (p) => ({ ...p, rungs: moveItem(p.rungs, rungId, delta, (a, b) => a.track === b.track) }))),
+      renameTrack: (id, from, to) =>
+        set((s) => {
+          const name = to.trim();
+          if (!from || !name || name === from) return {};
+          return patchPillar(s, id, (p) => ({ ...p, rungs: p.rungs.map((r) => (r.track === from ? { ...r, track: name } : r)) }));
+        }),
+      mergeTrack: (id, track) =>
+        set((s) =>
+          track
+            ? patchPillar(s, id, (p) => {
+                const moved = p.rungs.filter((r) => r.track === track).map((r) => ({ ...r, track: "" }));
+                const rest = p.rungs.filter((r) => r.track !== track);
+                const at = rest.findLastIndex((r) => r.track === "") + 1;
+                return { ...p, rungs: [...rest.slice(0, at), ...moved, ...rest.slice(at)] };
+              })
+            : {},
+        ),
       toggleRungDone: (id, rungId) =>
         set((s) => {
           const rung = s.pillars[id]?.rungs.find((r) => r.id === rungId);
@@ -722,17 +769,6 @@ export const useStore = create<AppState>()(
           mistakes: s.mistakes.filter((m) => m.problemId !== id),
         })),
 
-      addStory: (title, themes) =>
-        set((s) => ({
-          stories: [
-            ...s.stories,
-            { id: uid(), title, themes, notes: "", practisedAt: null, createdAt: new Date().toISOString() },
-          ],
-        })),
-      updateStory: (id, patch) =>
-        set((s) => ({ stories: s.stories.map((st) => (st.id === id ? { ...st, ...patch } : st)) })),
-      removeStory: (id) => set((s) => ({ stories: s.stories.filter((st) => st.id !== id) })),
-
       addBlock: (block) => set((s) => ({ schedule: [...s.schedule, { ...block, id: uid() }] })),
       updateBlock: (id, patch) =>
         set((s) => ({ schedule: s.schedule.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
@@ -751,7 +787,7 @@ export const useStore = create<AppState>()(
     }),
     {
       name: "cs-tracker",
-      version: 5,
+      version: 6,
       partialize: (s) => pickData(s),
       migrate: (persisted) => migrateData(persisted as LegacyData),
       merge: (persisted, current) => {

@@ -1,3 +1,4 @@
+import type { IconName } from "../components/PillarIcon";
 import type { SeedPillarId } from "../types";
 import {
   BOOTDEV_C_CHAPTERS,
@@ -6,7 +7,6 @@ import {
   NAND2TETRIS_PART_2,
   ROUGHGARDEN_COURSES,
 } from "./chapters";
-import { STORY_THEMES } from "./interview";
 import { TOPICS } from "./neetcode";
 
 export interface RungSeed {
@@ -58,6 +58,7 @@ export interface PillarSeed {
   title: string;
   short: string;
   why: string;
+  icon: IconName;
   book: {
     title: string;
     author: string;
@@ -68,13 +69,14 @@ export interface PillarSeed {
   resources: { label: string; url: string }[];
 }
 
-/** The nine subjects from teachyourselfcs.com, plus interviewing. */
+/** The nine subjects from teachyourselfcs.com. */
 export const PILLARS: PillarSeed[] = [
   {
     id: "programming",
     title: "Programming",
     short: "Programming",
     why: "Don’t be the person who “never quite understood” something like recursion.",
+    icon: "braces",
     book: {
       title: "Structure and Interpretation of Computer Programs",
       author: "Harold Abelson & Gerald Jay Sussman",
@@ -114,6 +116,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Computer Architecture",
     short: "Architecture",
     why: "Without a solid mental model of how a computer actually works, all of your higher-level abstractions will be brittle.",
+    icon: "chip",
     book: {
       title: "Computer Systems: A Programmer’s Perspective",
       author: "Randal E. Bryant & David R. O’Hallaron",
@@ -158,6 +161,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Algorithms & Data Structures",
     short: "Algorithms & DS",
     why: "Without knowing ubiquitous data structures like stacks, queues, trees and graphs, you won’t be able to solve challenging problems.",
+    icon: "tree",
     book: {
       title: "The Algorithm Design Manual",
       author: "Steven S. Skiena",
@@ -176,6 +180,14 @@ export const PILLARS: PillarSeed[] = [
         parts: { unit: "course", titles: ROUGHGARDEN_COURSES },
         related: ["math"],
       },
+      {
+        label: "NeetCode 150",
+        was: ["NeetCode 150 — arrays through binary search"],
+        track: "LeetCode",
+        url: "https://neetcode.io/roadmap",
+        parts: { unit: "topic", titles: TOPICS.map((t) => t.label) },
+        current: true,
+      },
     ],
     resources: [
       { label: "Steven Skiena’s lectures", url: "https://www3.cs.stonybrook.edu/~skiena/373/videos/" },
@@ -189,6 +201,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Math for CS",
     short: "Math for CS",
     why: "CS is basically a runaway branch of applied math, so learning math will give you a competitive advantage.",
+    icon: "sigma",
     book: {
       title: "Mathematics for Computer Science",
       author: "Eric Lehman, F. Thomson Leighton & Albert R. Meyer",
@@ -235,6 +248,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Operating Systems",
     short: "Operating Systems",
     why: "Most of the code you write is run by an operating system, so you should know how those interact.",
+    icon: "terminal",
     book: {
       title: "Operating Systems: Three Easy Pieces",
       author: "Remzi & Andrea Arpaci-Dusseau",
@@ -259,6 +273,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Computer Networking",
     short: "Networking",
     why: "The Internet turned out to be a big deal: understand how it works to unlock its full potential.",
+    icon: "globe",
     book: {
       title: "Computer Networking: A Top-Down Approach",
       author: "James Kurose & Keith Ross",
@@ -287,6 +302,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Databases",
     short: "Databases",
     why: "Data is at the heart of most significant programs, but few understand how database systems actually work.",
+    icon: "cylinder",
     book: {
       title: "Readings in Database Systems (the Red Book)",
       author: "Peter Bailis, Joseph M. Hellerstein & Michael Stonebraker",
@@ -310,6 +326,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Languages & Compilers",
     short: "Languages & Compilers",
     why: "Understand how languages and compilers actually work and you’ll write better code and learn new languages more easily.",
+    icon: "lambda",
     book: {
       title: "Crafting Interpreters",
       author: "Robert Nystrom",
@@ -336,6 +353,7 @@ export const PILLARS: PillarSeed[] = [
     title: "Distributed Systems",
     short: "Distributed Systems",
     why: "These days, most systems are distributed systems.",
+    icon: "nodes",
     book: {
       title: "Designing Data-Intensive Applications",
       author: "Martin Kleppmann",
@@ -343,7 +361,7 @@ export const PILLARS: PillarSeed[] = [
       chapters: 12,
     },
     rungs: [
-      { label: "DDIA", was: ["Read Designing Data-Intensive Applications"], book: true, related: ["databases", "interview"] },
+      { label: "DDIA", was: ["Read Designing Data-Intensive Applications"], book: true, related: ["databases"] },
       {
         label: "MIT 6.824 lectures",
         url: "https://www.youtube.com/watch?v=cQP8WApzIQQ&list=PLrw6a1wE39_tb2fErI4-WkMbsvGQk9_UB",
@@ -365,60 +383,6 @@ export const PILLARS: PillarSeed[] = [
       { label: "MIT 6.824 readings", url: "https://pdos.csail.mit.edu/6.824/schedule.html" },
       { label: "Distributed Systems, 3rd ed. (free)", url: "https://www.distributed-systems.net/index.php/books/ds3/" },
       { label: "Papers We Love", url: "https://paperswelove.org/" },
-    ],
-  },
-  {
-    id: "interview",
-    title: "Interviewing",
-    short: "Interviewing",
-    why: "Every other pillar eventually gets tested in a room with a whiteboard — this is where they all meet.",
-    book: {
-      title: "System Design Interview – An Insider’s Guide",
-      author: "Alex Xu",
-      cover: "",
-      chapters: 16,
-    },
-    rungs: [
-      {
-        label: "STAR stories for every theme",
-        was: ["Write STAR stories for every core theme"],
-        track: "Behavioural",
-        parts: { unit: "theme", titles: STORY_THEMES.map((t) => t.label) },
-      },
-      { label: "90-second “tell me about yourself”", was: ["Nail a 90-second “tell me about yourself”"], track: "Behavioural" },
-      { label: "Mock behavioural interview", track: "Behavioural" },
-      {
-        label: "NeetCode 150",
-        was: ["NeetCode 150 — arrays through binary search"],
-        track: "LeetCode",
-        url: "https://neetcode.io/roadmap",
-        parts: { unit: "topic", titles: TOPICS.map((t) => t.label) },
-        current: true,
-        related: ["algorithms"],
-      },
-      { label: "Timed mock coding interview", track: "LeetCode" },
-      {
-        label: "System Design Interview",
-        was: ["Read System Design Interview"],
-        track: "System design",
-        book: true,
-        related: ["distributed"],
-      },
-      {
-        label: "Classic systems on paper",
-        was: ["Design the classic systems on paper"],
-        track: "System design",
-        related: ["distributed", "databases", "networking"],
-      },
-      { label: "Mock system design interview", track: "System design" },
-      { label: "One-page résumé, reviewed", was: ["One-page résumé, reviewed by someone else"], track: "Applications" },
-      { label: "A project write-up worth talking about", was: ["Write up a project worth talking about"], track: "Applications", related: ["programming"] },
-    ],
-    resources: [
-      { label: "Tech Interview Handbook", url: "https://www.techinterviewhandbook.org/" },
-      { label: "NeetCode", url: "https://neetcode.io/" },
-      { label: "The System Design Primer", url: "https://github.com/donnemartin/system-design-primer" },
-      { label: "ByteByteGo", url: "https://bytebytego.com/" },
     ],
   },
 ];
@@ -447,15 +411,9 @@ export const CONNECTIONS: { a: SeedPillarId; b: SeedPillarId; why: string }[] = 
   { a: "os", b: "databases", why: "buffer pools, file systems, concurrency" },
   { a: "networking", b: "distributed", why: "RPC, latency, partitions" },
   { a: "databases", b: "distributed", why: "replication, transactions, consensus" },
-  { a: "interview", b: "algorithms", why: "the LeetCode rounds" },
-  { a: "interview", b: "distributed", why: "system design rounds" },
-  { a: "interview", b: "databases", why: "data modelling and storage choices" },
-  { a: "interview", b: "networking", why: "“what happens when you type a URL?”" },
-  { a: "interview", b: "programming", why: "fluency in your interview language" },
-  { a: "interview", b: "os", why: "concurrency, processes vs threads" },
 ];
 
-/** Order around the skill web; interview sits at the hub. */
+/** Order around the skill web. */
 export const WEB_RING: SeedPillarId[] = [
   "programming",
   "languages",
@@ -467,4 +425,3 @@ export const WEB_RING: SeedPillarId[] = [
   "os",
   "architecture",
 ];
-export const WEB_HUB: SeedPillarId = "interview";

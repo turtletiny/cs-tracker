@@ -10,10 +10,10 @@ import { Medallion } from "../components/Pips";
 import { ProgressBar } from "../components/ProgressBar";
 import { Roadmap } from "../components/Roadmap";
 import { ReadingForm } from "../components/ReadingForm";
-import { StoryBank } from "../components/StoryBank";
 import { useToast } from "../components/Toast";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { PillarForm } from "../components/PillarForm";
+import { PillarIcon } from "../components/PillarIcon";
 import { usePillarList } from "../lib/pillars";
 import { bookProgress, progressLabel } from "../lib/selectors";
 import { summarize, useBookMap } from "../lib/skills";
@@ -70,7 +70,10 @@ function PillarView({ id }: { id: PillarId }) {
             ) : (
               <>
                 <div className="pillar__title-row">
-                  <h1>{pillar.title}</h1>
+                  <h1>
+                    <PillarIcon name={pillar.icon} className="pillar__icon" />
+                    {pillar.title}
+                  </h1>
                   <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(true)}>
                     ✎ Rename
                   </button>
@@ -93,23 +96,18 @@ function PillarView({ id }: { id: PillarId }) {
 
           <Ladder pillarId={id} />
 
-          {id === "interview" && (
+          {id === "algorithms" && (
             <>
               <LeetCodeSnapshot />
-              <StoryBank />
-              <Checklist list="system-design" title="System design topics" anchor="system-design" />
+              <Checklist list="dsa" title="Implement from scratch" anchor="checklist">
+                <p className="small muted">
+                  Practising problems instead?{" "}
+                  <Link className="link" to="/leetcode">
+                    Go to the LeetCode tracker →
+                  </Link>
+                </p>
+              </Checklist>
             </>
-          )}
-
-          {id === "algorithms" && (
-            <Checklist list="dsa" title="Implement from scratch" anchor="checklist">
-              <p className="small muted">
-                Practising problems instead?{" "}
-                <Link className="link" to="/leetcode">
-                  Go to the LeetCode tracker →
-                </Link>
-              </p>
-            </Checklist>
           )}
 
           <Connections pillarId={id} />
@@ -137,13 +135,17 @@ function PillarView({ id }: { id: PillarId }) {
             {prev && (
               <Link to={`/pillar/${prev.id}`}>
                 <span className="small muted">← Previous</span>
-                <strong>{prev.short}</strong>
+                <strong>
+                  <PillarIcon name={prev.icon} /> {prev.short}
+                </strong>
               </Link>
             )}
             {next && (
               <Link to={`/pillar/${next.id}`}>
                 <span className="small muted">Next →</span>
-                <strong>{next.short}</strong>
+                <strong>
+                  <PillarIcon name={next.icon} /> {next.short}
+                </strong>
               </Link>
             )}
           </nav>

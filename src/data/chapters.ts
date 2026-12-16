@@ -156,24 +156,6 @@ export const BOOK_CHAPTERS: Record<string, string[]> = {
     "Stream Processing",
     "The Future of Data Systems",
   ],
-  "book-interview": [
-    "Scale from Zero to Millions of Users",
-    "Back-of-the-Envelope Estimation",
-    "A Framework for System Design Interviews",
-    "Design a Rate Limiter",
-    "Design Consistent Hashing",
-    "Design a Key-Value Store",
-    "Design a Unique ID Generator",
-    "Design a URL Shortener",
-    "Design a Web Crawler",
-    "Design a Notification System",
-    "Design a News Feed System",
-    "Design a Chat System",
-    "Design a Search Autocomplete System",
-    "Design YouTube",
-    "Design Google Drive",
-    "The Learning Continues",
-  ],
 };
 
 export const BOOTDEV_C_CHAPTERS = [

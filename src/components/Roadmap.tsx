@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { rungParts, rungStatus, summarize, useBookMap, type RungParts, type RungStatus } from "../lib/skills";
 import { clamp, formatDate } from "../lib/util";
 import { useStore } from "../store";
+import { PillarIcon } from "./PillarIcon";
 import type { Book, PillarId, Rung } from "../types";
 
 const UNIT_SHORT: Record<string, string> = { chapter: "Ch", project: "Project", lab: "Lab", lecture: "Lecture" };
@@ -45,6 +46,7 @@ export function Roadmap({ pillarId, compact = false }: { pillarId: PillarId; com
         <header className="rm-row__head">
           <div className="rm-row__titled">
             <Link to={`/pillar/${pillarId}`} className="rm-row__title">
+              <PillarIcon name={pillar.icon} />
               {pillar.short}
             </Link>
             {pillar.focus && <span className="rm-row__now">in progress</span>}
@@ -71,7 +73,7 @@ export function Roadmap({ pillarId, compact = false }: { pillarId: PillarId; com
               key={track || "_"}
               pillarId={pillarId}
               compact={compact}
-              name={grouped ? track || "General" : ""}
+              name={grouped ? track || "Main" : ""}
               segs={pillar.rungs
                 .filter((r) => r.track === track)
                 .map((rung) => {

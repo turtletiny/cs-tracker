@@ -8,8 +8,7 @@ export type SeedPillarId =
   | "networking"
   | "databases"
   | "languages"
-  | "distributed"
-  | "interview";
+  | "distributed";
 
 /** Seeded pillars use their SeedPillarId; ones you add get a generated id. */
 export type PillarId = string;
@@ -29,7 +28,7 @@ export interface Rung {
   id: string;
   label: string;
   url: string;
-  /** Optional sub-track within the pillar, e.g. "Behavioural". */
+  /** Optional sub-track within the pillar, e.g. "LeetCode". */
   track: string;
   /** When set, chapters and progress come from this book instead of the fields below. */
   bookId: string | null;
@@ -52,6 +51,8 @@ export interface PillarState {
   short: string;
   /** One-line description shown under the title. */
   why: string;
+  /** Name of the pillar's icon (see components/PillarIcon). */
+  icon?: string;
   /** True for pillars you added; only these can be deleted. */
   custom?: boolean;
   /** True for pillars you’re working on right now; they come first on the overview. */
@@ -60,15 +61,6 @@ export interface PillarState {
   rungs: Rung[];
   resources: Resource[];
   notes: string;
-}
-
-export interface Story {
-  id: string;
-  title: string;
-  themes: string[];
-  notes: string;
-  practisedAt: string | null;
-  createdAt: string;
 }
 
 export interface ScheduleBlock {
@@ -111,7 +103,7 @@ export interface Book {
   createdAt: string;
 }
 
-export type ChecklistId = "dsa" | "system-design";
+export type ChecklistId = "dsa";
 
 export interface ChecklistItem {
   id: string;

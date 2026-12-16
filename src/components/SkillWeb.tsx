@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { CONNECTIONS, seedFor, WEB_HUB, WEB_RING } from "../data/pillars";
+import { CONNECTIONS, seedFor, WEB_RING } from "../data/pillars";
 import { usePillarList } from "../lib/pillars";
 import { findThreads, type SkillSummary } from "../lib/skills";
 import { useStore } from "../store";
 import type { PillarId } from "../types";
+import { PillarIcon } from "./PillarIcon";
 import { Medallion } from "./Pips";
 
 /** Compact labels for the seeded pillars, used until you rename them. */
@@ -18,7 +19,6 @@ const WEB_LABEL: Record<string, string> = {
   databases: "Databases",
   languages: "Languages",
   distributed: "Distributed",
-  interview: "Interviewing",
 };
 
 // Positions as fractions of the (square) web.
@@ -26,13 +26,7 @@ const CX = 0.5;
 const CY = 0.47;
 const RADIUS = 0.37;
 
-interface Layout {
-  hub: PillarId | null;
-  ring: PillarId[];
-}
-
-function position(id: PillarId, { hub, ring }: Layout) {
-  if (id === hub) return { x: CX, y: CY };
+function position(id: PillarId, ring: PillarId[]) {
   const i = Math.max(0, ring.indexOf(id));
   const t = -Math.PI / 2 + (i * Math.PI * 2) / Math.max(ring.length, 1);
   return { x: CX + RADIUS * Math.cos(t), y: CY + RADIUS * Math.sin(t) };
@@ -40,7 +34,7 @@ function position(id: PillarId, { hub, ring }: Layout) {
 
 type Pt = { x: number; y: number };
 
-/** Subject links bow toward the hub; personal threads bow off to one side so both stay visible. */
+/** Subject links bow toward the centre; personal threads bow off to one side so both stay visible. */
 function curve(a: Pt, b: Pt, size: number, mode: "inward" | "aside") {
   const mx = (a.x + b.x) / 2;
   const my = (a.y + b.y) / 2;
@@ -55,7 +49,7 @@ function curve(a: Pt, b: Pt, size: number, mode: "inward" | "aside") {
     const len = Math.hypot(dx, dy) || 1;
     let nx = -dy / len;
     let ny = dx / len;
-    // Bow away from the hub so threads don't sit on top of the subject links.
+    // Bow away from the centre so threads don't sit on top of the subject links.
     if (nx * (mx - CX) + ny * (my - CY) < 0) {
       nx = -nx;
       ny = -ny;
@@ -88,14 +82,10 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
   const list = usePillarList();
   const threads = useMemo(() => findThreads(pillars), [pillars]);
   // Seeded pillars keep their hand-picked spots around the ring; pillars you add join the end of it.
-  const layout = useMemo<Layout>(() => {
-    const hub = pillars[WEB_HUB] ? WEB_HUB : null;
-    const ring = [
-      ...WEB_RING.filter((id) => pillars[id]),
-      ...list.map((p) => p.id).filter((id) => id !== hub && !(WEB_RING as string[]).includes(id)),
-    ];
-    return { hub, ring };
-  }, [pillars, list]);
+  const ring = useMemo<PillarId[]>(
+    () => [...WEB_RING.filter((id) => pillars[id]), ...list.map((p) => p.id).filter((id) => !(WEB_RING as string[]).includes(id))],
+    [pillars, list],
+  );
   const connections = useMemo(() => CONNECTIONS.filter((c) => pillars[c.a] && pillars[c.b]), [pillars]);
   const [focus, setFocus] = useState<PillarId | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -117,7 +107,6 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
   }, [focus, threads, connections]);
 
   const litCount = connections.filter((c) => litOf(c.a, c.b) === "both").length;
-  const nodes = layout.hub ? [layout.hub, ...layout.ring] : layout.ring;
 
   return (
     <section className="web-panel" aria-labelledby="web-h">
@@ -127,7 +116,7 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
             {connections.map((c) => (
               <path
                 key={`${c.a}-${c.b}`}
-                d={curve(position(c.a, layout), position(c.b, layout), size, "inward")}
+                d={curve(position(c.a, ring), position(c.b, ring), size, "inward")}
                 data-lit={litOf(c.a, c.b)}
                 data-focus={focus ? touches(c, focus) : undefined}
               />
@@ -140,7 +129,7 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
                 <path
                   key={`t-${t.a}-${t.b}`}
                   className="web__thread"
-                  d={curve(position(t.a, layout), position(t.b, layout), size, "aside")}
+                  d={curve(position(t.a, ring), position(t.b, ring), size, "aside")}
                   data-done={t.rungs.some((r) => r.rung.doneAt)}
                   data-planned={!active || undefined}
                   data-focus={focus ? touches(t, focus) : undefined}
@@ -149,8 +138,8 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
             })}
           </svg>
         )}
-        {nodes.map((id, i) => {
-          const p = position(id, layout);
+        {ring.map((id, i) => {
+          const p = position(id, ring);
           const s = skills[id];
           const pillar = pillars[id];
           if (!s || !pillar) return null;
@@ -160,7 +149,6 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
               key={id}
               to={`/pillar/${id}`}
               className="web-node"
-              data-hub={id === layout.hub || undefined}
               data-dim={neighbours ? !neighbours.has(id) : undefined}
               data-focus={focus === id || undefined}
               style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, "--i": i } as React.CSSProperties}
@@ -170,7 +158,10 @@ export function SkillWeb({ skills }: { skills: Record<PillarId, SkillSummary> })
               onBlur={() => setFocus(null)}
             >
               <Medallion steps={s.steps} level={s.level} />
-              <span className="web-node__label">{label}</span>
+              <span className="web-node__label">
+                <PillarIcon name={pillar.icon} />
+                {label}
+              </span>
             </Link>
           );
         })}

@@ -15,23 +15,11 @@ import { useStore } from "../store";
 export function RoadmapsPage() {
   const skills = useSkills();
   const pillars = usePillarList();
-  const totalLevels = pillars.reduce((n, p) => n + (skills[p.id]?.level ?? 0), 0);
-  const maxLevels = pillars.reduce((n, p) => n + (skills[p.id]?.max ?? 0), 0);
   const working = pillars.filter((p) => p.focus);
   const later = pillars.filter((p) => !p.focus);
 
   return (
     <div className="stack" style={{ gap: "var(--space-xl)" }}>
-      <header className="page-head" style={{ marginBottom: 0 }}>
-        <span className="eyebrow">Teach yourself CS</span>
-        <h1>The roadmaps</h1>
-        <p className="lede">
-          {totalLevels === 0
-            ? "What you’re working on in each pillar, and what’s next. Start a resource with its circle, drag its bar as you go, and finish it with the diamond. Open a pillar for its full roadmap."
-            : `${totalLevels} of ${maxLevels} resources finished. Here’s what’s on the go in each pillar and what’s next — open a pillar for its full roadmap.`}
-        </p>
-      </header>
-
       <div>
         <div className="roadmaps">
           {working.length > 0 &&

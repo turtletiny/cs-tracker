@@ -473,6 +473,14 @@ p {
   font-weight: 500;
 }
 
+.picon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
 .input,
 .select,
 .textarea {
@@ -763,10 +771,6 @@ p {
 /* ------------------------------------------------------------------
    Roadmaps: one horizontal timeline per pillar, stacked
 ------------------------------------------------------------------ */
-.roadmaps {
-  border-top: 1px solid var(--ink);
-}
-
 .rm-row {
   display: grid;
   grid-template-columns: 10.5rem minmax(0, 1fr);
@@ -799,6 +803,23 @@ p {
   text-decoration: none;
 }
 
+/* The icon hangs in the margin so a wrapped name lines up under its first word. */
+.rm-row__titled {
+  position: relative;
+  padding-left: calc(var(--step-1) * 1.4);
+}
+
+.rm-row__title .picon {
+  position: absolute;
+  left: 0;
+  top: 0.12em;
+  color: var(--ink-3);
+}
+
+.rm-row__title:hover .picon {
+  color: var(--ink);
+}
+
 .rm-row__title:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -815,7 +836,9 @@ p {
   background: linear-gradient(transparent 58%, var(--highlight-mark) 58%, var(--highlight-mark) 88%, transparent 88%) no-repeat;
 }
 
+/* Inline-block so the tag drops under the title as a unit rather than running into the lanes. */
 .rm-row__now {
+  display: inline-block;
   margin-left: 0.4rem;
   font-family: var(--font-hand);
   font-style: italic;
@@ -1557,7 +1580,8 @@ a.seg__name:hover {
   left: 0;
   top: calc(var(--size) / 2 + 0.3rem);
   translate: -50% 0;
-  width: 7rem;
+  width: max-content;
+  max-width: 8.5rem;
   text-align: center;
   font-size: var(--step--1);
   font-weight: 500;
@@ -1570,21 +1594,17 @@ a.seg__name:hover {
     0 0 6px var(--sunken);
 }
 
-.web-node[data-hub] .medallion {
-  --size: 4.4rem;
-  box-shadow:
-    0 0 0 4px var(--sunken),
-    0 0 0 5.5px var(--ink),
-    5px 5px 0 5px var(--highlight-soft);
+.web-node__label .picon {
+  margin-right: 0.25em;
+  color: var(--ink-3);
 }
 
-.web-node[data-hub] .web-node__label {
-  top: calc(4.4rem / 2 + 0.55rem);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: var(--step-0);
+.web-node:hover .web-node__label .picon,
+.web-node[data-focus] .web-node__label .picon {
   color: var(--ink);
 }
+
+
 
 .web-node:hover .medallion,
 .web-node[data-focus] .medallion {
@@ -1615,15 +1635,8 @@ a.seg__name:hover {
   }
   .web-node__label {
     --size: 2.4rem;
-    width: 5rem;
+    max-width: 6.5rem;
     font-size: 0.7rem;
-  }
-  .web-node[data-hub] .medallion {
-    --size: 3.3rem;
-  }
-  .web-node[data-hub] .web-node__label {
-    top: calc(3.3rem / 2 + 0.5rem);
-    font-size: 0.8rem;
   }
 }
 
@@ -1876,6 +1889,14 @@ a.seg__name:hover {
   gap: var(--space-xs) var(--space-m);
 }
 
+.pillar__icon {
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.3em;
+  vertical-align: -0.04em;
+  color: var(--ink-3);
+}
+
 .pillar__title-row .btn {
   opacity: 0.55;
   transition: opacity 0.15s;
@@ -1914,6 +1935,57 @@ a.seg__name:hover {
 
 .pillar-form__wide {
   grid-column: 1 / -1;
+}
+
+.icon-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.icon-pick legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+}
+
+.icon-pick__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.icon-pick__option {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 1px solid var(--ink-4);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.icon-pick__option:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.icon-pick__option:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.icon-pick__option:has(input:focus-visible) {
+  outline: 2px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+.icon-pick__option .picon {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 
 .pillar-form__extra {
@@ -2207,6 +2279,10 @@ a.seg__name:hover {
   font-family: var(--font-display);
   font-weight: 500;
   font-size: var(--step-1);
+}
+
+.pillar-nav .picon {
+  color: var(--ink-3);
 }
 
 .pillar-nav a:hover strong {
@@ -3227,6 +3303,44 @@ a.seg__name:hover {
   height: 1.6rem;
 }
 
+.track__kind {
+  margin-left: 0.5em;
+  font-family: var(--font-hand);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--step--1);
+  color: var(--ink-3);
+}
+
+.track__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.track__head:hover .track__tools,
+.track__tools:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .track__tools {
+    opacity: 1;
+  }
+}
+
+.track__rename {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.track__rename .input {
+  width: 12rem;
+}
+
 .ladder {
   list-style: none;
   margin: 0;
@@ -3494,7 +3608,7 @@ a.seg__name:hover {
 }
 
 /* ------------------------------------------------------------------
-   Interview
+   LeetCode snapshot
 ------------------------------------------------------------------ */
 .lc-snapshot {
   display: grid;
@@ -3512,113 +3626,6 @@ a.seg__name:hover {
   .lc-snapshot .big-figure {
     font-size: var(--step-2);
   }
-}
-
-.themes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.theme {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  padding: 0.25rem 0.65rem;
-  border: 1px dashed var(--ink-4);
-  border-radius: 999px;
-  font-size: var(--step--1);
-  color: var(--ink-3);
-}
-
-.theme .num {
-  font-size: 0.75rem;
-}
-
-.theme[data-covered="true"] {
-  border-style: solid;
-  border-color: var(--ink);
-  background: var(--highlight-soft);
-  color: var(--ink);
-}
-
-.stories {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--rule);
-}
-
-.story {
-  border-bottom: 1px solid var(--rule);
-}
-
-.story__summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.2rem var(--space-m);
-  width: 100%;
-  padding: 0.65rem 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.story__summary:hover .story__title {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
-.story__title {
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  font-weight: 500;
-  line-height: 1.2;
-}
-
-.story__title::before {
-  content: "▸";
-  margin-right: 0.4em;
-  font-size: 0.7em;
-  color: var(--ink-3);
-  display: inline-block;
-  transition: transform 0.2s var(--ease-out);
-}
-
-.story[data-open="true"] .story__title::before {
-  transform: rotate(90deg);
-}
-
-.story__tags {
-  grid-column: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.6rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.story__summary > .small {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-}
-
-.story__body {
-  display: grid;
-  gap: var(--space-s);
-  padding: 0 0 var(--space-m);
-}
-
-.story__body .chip {
-  padding: 0.15rem 0.55rem;
 }
 
 /* ------------------------------------------------------------------

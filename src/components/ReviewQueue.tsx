@@ -54,9 +54,9 @@ export function ReviewQueue({ problems }: { problems: Problem[] }) {
     setCapturing(false);
   }
 
-  function rate(r: Rating) {
+  function rate(r: Rating, minutes: number | null) {
     if (!problem) return;
-    const attemptId = rateProblem(problem.id, r);
+    const attemptId = rateProblem(problem.id, r, minutes);
     setActiveId(problem.id);
     setRated({ rating: r, attemptId });
     setCapturing(needsReflection(r));

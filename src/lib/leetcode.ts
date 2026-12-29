@@ -1,4 +1,5 @@
 import type { Attempt, Problem, Rating, TopicId } from "../types";
+import { normalizeUrl } from "./util";
 
 export const RATINGS: { id: Rating; label: string; hint: string }[] = [
   { id: "easy", label: "Easy", hint: "Solved quickly, no hints" },
@@ -100,4 +101,58 @@ export function pickProblem(
     if (r < 0) return candidates[i]!;
   }
   return candidates[candidates.length - 1]!;
+}
+
+/** Whole minutes from a text field, or null if it’s blank or not a sensible time. */
+export function parseMinutes(input: string): number | null {
+  const n = Math.round(Number(input));
+  return Number.isFinite(n) && n > 0 && n <= 1440 ? n : null;
+}
+
+export function slugify(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function titleFromSlug(slug: string): string {
+  return slug
+    .split("-")
+    .map((w) => (/^(ii|iii|iv|vi{0,3}|ix)$/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+const leetcodeSlug = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([^/?#\s]+)/i)?.[1]?.toLowerCase() ?? null;
+
+export interface ProblemInput {
+  title: string;
+  /** Empty when only a title was typed. */
+  url: string;
+}
+
+/** Reads what was typed or pasted: a LeetCode link, any other link, or a title (“704. Binary Search” works too). */
+export function parseProblemInput(input: string): ProblemInput {
+  const text = input.trim();
+  const slug = leetcodeSlug(text);
+  if (slug) return { title: titleFromSlug(slug), url: `https://leetcode.com/problems/${slug}/` };
+  if (/^(https?:\/\/\S+|[\w-]+(\.[\w-]+)+\/\S*)$/i.test(text)) return { title: "", url: normalizeUrl(text) };
+  return { title: text.replace(/^\d+\.\s*/, ""), url: "" };
+}
+
+/** Problems already on the list that match: `exact` is the same problem, `similar` contain the typed text. */
+export function matchProblems(problems: Problem[], input: ProblemInput): { exact: Problem | null; similar: Problem[] } {
+  const slug = leetcodeSlug(input.url) ?? slugify(input.title);
+  const exact =
+    problems.find((p) => (input.url !== "" && p.url === input.url) || (slug !== "" && (leetcodeSlug(p.url) ?? slugify(p.title)) === slug)) ??
+    null;
+  const q = input.title.toLowerCase();
+  const similar = input.url || !q ? [] : problems.filter((p) => p.title.toLowerCase().includes(q));
+  return { exact, similar };
+}
+
+/** Where a problem added by title alone links to: a search finds it whatever its exact address is. */
+export function searchUrl(title: string): string {
+  return `https://leetcode.com/problemset/?search=${encodeURIComponent(title)}`;
 }

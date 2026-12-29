@@ -86,13 +86,14 @@ interface Actions {
 
   toggleTopic: (topic: TopicId) => void;
   /** Returns the new attempt’s id. */
-  rateProblem: (problemId: string, rating: Rating) => string;
+  rateProblem: (problemId: string, rating: Rating, minutes?: number | null) => string;
   /** Your mistake notes stay; they’re just no longer tied to the attempt. */
   removeAttempt: (id: string) => void;
   addMistake: (entry: Omit<MistakeEntry, "id" | "at"> & { at?: string }) => string;
   updateMistake: (id: string, patch: Partial<Omit<MistakeEntry, "id" | "problemId">>) => void;
   removeMistake: (id: string) => void;
-  addCustomProblem: (problem: Omit<Problem, "id" | "custom">) => void;
+  /** Returns the new problem’s id. */
+  addCustomProblem: (problem: Omit<Problem, "id" | "custom">) => string;
   removeCustomProblem: (id: string) => void;
 
   addBlock: (block: Omit<ScheduleBlock, "id">) => void;
@@ -736,10 +737,10 @@ export const useStore = create<AppState>()(
             ? s.learntTopics.filter((t) => t !== topic)
             : [...s.learntTopics, topic],
         })),
-      rateProblem: (problemId, rating) => {
+      rateProblem: (problemId, rating, minutes) => {
         const id = uid();
         set((s) => ({
-          attempts: [{ id, problemId, rating, at: new Date().toISOString() }, ...s.attempts],
+          attempts: [{ id, problemId, rating, at: new Date().toISOString(), ...(minutes ? { minutes } : {}) }, ...s.attempts],
         }));
         return id;
       },
@@ -758,10 +759,11 @@ export const useStore = create<AppState>()(
       updateMistake: (id, patch) =>
         set((s) => ({ mistakes: s.mistakes.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
       removeMistake: (id) => set((s) => ({ mistakes: s.mistakes.filter((m) => m.id !== id) })),
-      addCustomProblem: (problem) =>
-        set((s) => ({
-          customProblems: [...s.customProblems, { ...problem, id: `custom-${uid()}`, custom: true }],
-        })),
+      addCustomProblem: (problem) => {
+        const id = `custom-${uid()}`;
+        set((s) => ({ customProblems: [...s.customProblems, { ...problem, id, custom: true }] }));
+        return id;
+      },
       removeCustomProblem: (id) =>
         set((s) => ({
           customProblems: s.customProblems.filter((p) => p.id !== id),

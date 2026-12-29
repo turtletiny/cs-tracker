@@ -152,6 +152,8 @@ export interface Attempt {
   rating: Rating;
   /** ISO timestamp */
   at: string;
+  /** How long it took, if you noted it. */
+  minutes?: number;
 }
 
 /** Why an attempt went wrong. Labels live in lib/mistakes.ts. */

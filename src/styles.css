@@ -2378,6 +2378,58 @@ a.seg__name:hover {
   gap: var(--space-xs);
 }
 
+.rate__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.rate__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.rate__time .input {
+  width: 4.5rem;
+  min-height: 0;
+  padding: 0.2rem 0.4rem;
+  font-size: var(--step--1);
+}
+
+.rate--compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.rate-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.log-problem {
+  display: grid;
+  gap: var(--space-s);
+  margin-bottom: var(--space-l);
+}
+
+.log-problem h2 {
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+
+.log-problem__matches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .rate__buttons {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

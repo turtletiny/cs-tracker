@@ -263,6 +263,16 @@ describe("mistake log", () => {
     expect(useStore.getState().mistakes.map((m) => m.problemId)).toEqual(["two-sum"]);
   });
 
+  it("stores the time taken only when given", () => {
+    const s = useStore.getState();
+    const id = s.addCustomProblem({ title: "Timed", url: "https://leetcode.com/problems/timed/", topic: "graphs", difficulty: "Medium" });
+    s.rateProblem(id, "good", 25);
+    s.rateProblem(id, "easy", null);
+    const [untimed, timed] = useStore.getState().attempts;
+    expect(timed).toMatchObject({ problemId: id, minutes: 25 });
+    expect(untimed).not.toHaveProperty("minutes");
+  });
+
   it("gives older saves and backups an empty log", () => {
     const { mistakes: _m, ...old } = createInitialData();
     expect(migrateData(old as AppData).mistakes).toEqual([]);

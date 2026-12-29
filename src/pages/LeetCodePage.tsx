@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { LogProblem } from "../components/LogProblem";
 import { MistakeCapture } from "../components/MistakeCapture";
 import { RatingButtons } from "../components/RatingButtons";
 import { ReviewQueue } from "../components/ReviewQueue";
@@ -9,9 +10,9 @@ import { TOPIC_BY_ID, TOPICS } from "../data/neetcode";
 import { buildStats, candidatesFor, PICK_MODES, pickProblem, RATINGS, type PickMode, type ProblemStat } from "../lib/leetcode";
 import { dueCards, needsReflection, weekStart } from "../lib/mistakes";
 import { useAllProblems, useReviews, useTopicWeakness } from "../lib/selectors";
-import { isSafeUrl, normalizeUrl, relativeDay } from "../lib/util";
+import { relativeDay } from "../lib/util";
 import { useStore } from "../store";
-import type { Difficulty, Problem, Rating, TopicId } from "../types";
+import type { Problem, Rating, TopicId } from "../types";
 
 const PICK_KEY = "cs-tracker:pick";
 
@@ -52,6 +53,7 @@ export function LeetCodePage() {
 
       <ReflectionBanner />
       <ReviewQueue problems={problems} />
+      <LogProblem problems={problems} />
 
       <div className="lc-top">
         <Draw problems={problems} stats={stats} learnt={learnt} />
@@ -62,7 +64,6 @@ export function LeetCodePage() {
         <ProblemList problems={problems} stats={stats} learnt={learnt} />
         <aside className="lc-body__aside stack" style={{ gap: "var(--space-l)" }}>
           <RecentAttempts problems={problems} />
-          <AddProblem />
         </aside>
       </div>
     </>
@@ -127,9 +128,9 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
     sessionStorage.setItem(PICK_KEY, JSON.stringify(next?.id ?? null));
   }
 
-  function rate(r: Rating) {
+  function rate(r: Rating, minutes: number | null) {
     if (!pick) return;
-    const attemptId = rateProblem(pick.id, r);
+    const attemptId = rateProblem(pick.id, r, minutes);
     setRated(r);
     setCaptureFor(needsReflection(r) ? attemptId : null);
   }
@@ -174,6 +175,7 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
             {stat?.last ? (
               <span className="tag">
                 <i className="rating-dot" data-rating={stat.last.rating} /> {stat.count}× · last {relativeDay(stat.last.at)}
+                {stat.last.minutes ? ` · ${stat.last.minutes} min` : ""}
               </span>
             ) : (
               <span className="tag">Unseen</span>
@@ -197,7 +199,7 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
         </div>
       )}
 
-      {pick && !rated && <RatingButtons onRate={rate} />}
+      {pick && !rated && <RatingButtons key={pick.id} onRate={rate} />}
 
       {pick && rated && (
         <div className="row" style={{ gap: "var(--space-m)" }}>
@@ -302,7 +304,7 @@ function Topics({ problems, stats, learnt }: { problems: Problem[]; stats: Map<s
   );
 }
 
-type ShowFilter = "all" | "learnt" | "unseen" | "review";
+type ShowFilter = "all" | "learnt" | "unseen" | "review" | "added";
 
 function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: Map<string, ProblemStat>; learnt: TopicId[] }) {
   const [query, setQuery] = useState("");
@@ -316,6 +318,7 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
     if (q && !p.title.toLowerCase().includes(q)) return false;
     const last = stats.get(p.id)?.last?.rating;
     if (show === "learnt" && !learnt.includes(p.topic)) return false;
+    if (show === "added" && !p.custom) return false;
     if (show === "unseen" && last) return false;
     if (show === "review" && last !== "hard" && last !== "failed") return false;
     return true;
@@ -329,7 +332,7 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
   return (
     <section aria-labelledby="list-h">
       <div className="section-head">
-        <h2 id="list-h">NeetCode 150</h2>
+        <h2 id="list-h">All problems</h2>
         <span className="small muted num">{filtered.length} shown</span>
       </div>
       <div className="filters">
@@ -369,6 +372,7 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
             { id: "learnt", label: "Learnt" },
             { id: "unseen", label: "Unseen" },
             { id: "review", label: "Review" },
+            { id: "added", label: "Added" },
           ]}
         />
       </div>
@@ -456,6 +460,7 @@ export function ProblemRow({ problem, stat, note }: { problem: Problem; stat: Pr
           <>
             {stat.count}× · <span className="rating-text" data-rating={last.rating}>{last.rating}</span>{" "}
             {relativeDay(last.at)}
+            {last.minutes ? ` · ${last.minutes} min` : ""}
           </>
         ) : (
           "—"
@@ -492,8 +497,8 @@ export function ProblemRow({ problem, stat, note }: { problem: Problem; stat: Pr
           <RatingButtons
             compact
             label={`Rate ${problem.title}`}
-            onRate={(r) => {
-              const attemptId = rateProblem(problem.id, r);
+            onRate={(r, minutes) => {
+              const attemptId = rateProblem(problem.id, r, minutes);
               setRating(false);
               if (needsReflection(r)) setCapture({ attemptId, rating: r });
               else toast(`${problem.title}: ${r}`);
@@ -542,7 +547,11 @@ function RecentAttempts({ problems }: { problems: Problem[] }) {
               <i className="rating-dot" data-rating={a.rating} />
               <span style={{ minWidth: 0 }}>
                 {byId.get(a.problemId)?.title ?? a.problemId}
-                <span className="muted"> · {relativeDay(a.at)}</span>
+                <span className="muted">
+                  {" "}
+                  · {relativeDay(a.at)}
+                  {a.minutes ? ` · ${a.minutes} min` : ""}
+                </span>
               </span>
               <span className="row" style={{ gap: 0, flexWrap: "nowrap" }}>
                 {needsReflection(a.rating) &&
@@ -589,103 +598,6 @@ function RecentAttempts({ problems }: { problems: Problem[] }) {
           ))}
         </ul>
       )}
-    </section>
-  );
-}
-
-function AddProblem() {
-  const add = useStore((s) => s.addCustomProblem);
-  const toast = useToast((s) => s.show);
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [url, setUrl] = useState("");
-  const [topic, setTopic] = useState<TopicId>("arrays-hashing");
-  const [difficulty, setDifficulty] = useState<Difficulty>("Medium");
-
-  const normalized = normalizeUrl(url);
-  const valid = title.trim() !== "" && normalized !== "" && isSafeUrl(normalized);
-
-  if (!open) {
-    return (
-      <section>
-        <div className="section-head">
-          <h2>Off-list problems</h2>
-        </div>
-        <p className="small muted" style={{ marginBottom: "var(--space-s)" }}>
-          Solved something outside the 150? Add it so it can be rated and drawn too.
-        </p>
-        <button type="button" className="btn btn--sm" onClick={() => setOpen(true)}>
-          + Add a problem
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <section>
-      <div className="section-head">
-        <h2>Add a problem</h2>
-      </div>
-      <form
-        className="stack-s"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!valid) return;
-          add({ title: title.trim(), url: normalized, topic, difficulty });
-          toast(`Added “${title.trim()}”`);
-          setTitle("");
-          setUrl("");
-          setOpen(false);
-        }}
-      >
-        <label className="field">
-          Title
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-        </label>
-        <label className="field">
-          URL
-          <input
-            className="input"
-            value={url}
-            onChange={(e) => {
-              const v = e.target.value;
-              setUrl(v);
-              const slug = v.match(/leetcode\.com\/problems\/([^/?#]+)/)?.[1];
-              if (slug && !title) {
-                setTitle(slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "));
-              }
-            }}
-            placeholder="https://leetcode.com/problems/…"
-            inputMode="url"
-          />
-        </label>
-        <label className="field">
-          Topic
-          <select className="select" value={topic} onChange={(e) => setTopic(e.target.value as TopicId)}>
-            {TOPICS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Difficulty
-          <select className="select" value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
-            <option>Easy</option>
-            <option>Medium</option>
-            <option>Hard</option>
-          </select>
-        </label>
-        <div className="form-actions">
-          <button type="submit" className="btn btn--primary btn--sm" disabled={!valid}>
-            Add problem
-          </button>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(false)}>
-            Cancel
-          </button>
-        </div>
-      </form>
     </section>
   );
 }

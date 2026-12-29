@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attempt, Problem } from "../types";
-import { buildStats, candidatesFor, pickProblem, weightFor } from "./leetcode";
+import { buildStats, candidatesFor, matchProblems, parseMinutes, parseProblemInput, pickProblem, weightFor } from "./leetcode";
 
 const problem = (id: string): Problem => ({
   id,
@@ -70,5 +70,39 @@ describe("pickProblem", () => {
     expect(weightFor(stats.get("a"), now)).toBeGreaterThan(weightFor(stats.get("b"), now));
     // random() = 0 always lands on the first candidate's slice
     expect(pickProblem([problem("a"), problem("b")], stats, "smart", { random: () => 0, now })?.id).toBe("a");
+  });
+});
+
+describe("logging a problem", () => {
+  const list = [
+    { ...problem("two-sum"), title: "Two Sum" },
+    { ...problem("custom-1"), title: "Koko’s Bananas", url: "https://leetcode.com/problemset/?search=x" },
+  ];
+  const match = (text: string) => matchProblems(list, parseProblemInput(text));
+
+  it("reads links and titles", () => {
+    expect(parseProblemInput("https://leetcode.com/problems/house-robber-iii/description/?a=1")).toEqual({
+      title: "House Robber III",
+      url: "https://leetcode.com/problems/house-robber-iii/",
+    });
+    expect(parseProblemInput("704. Binary Search")).toEqual({ title: "Binary Search", url: "" });
+    expect(parseProblemInput("3Sum")).toEqual({ title: "3Sum", url: "" });
+    expect(parseProblemInput("codeforces.com/problemset/problem/4/A")).toEqual({
+      title: "",
+      url: "https://codeforces.com/problemset/problem/4/A",
+    });
+  });
+
+  it("finds problems already on the list instead of duplicating them", () => {
+    expect(match("leetcode.com/problems/two-sum/submissions/").exact?.id).toBe("two-sum");
+    expect(match("1. two sum").exact?.id).toBe("two-sum");
+    expect(match("https://leetcode.com/problems/kokos-bananas/").exact?.id).toBe("custom-1");
+    expect(match("sum")).toMatchObject({ exact: null, similar: [{ id: "two-sum" }] });
+    expect(match("https://leetcode.com/problems/two-sum-ii/")).toEqual({ exact: null, similar: [] });
+    expect(match("")).toEqual({ exact: null, similar: [] });
+  });
+
+  it("ignores blank and nonsensical times", () => {
+    expect(["25", "", "0", "-3", "abc", "12.4"].map(parseMinutes)).toEqual([25, null, null, null, null, 12]);
   });
 });

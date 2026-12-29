@@ -7,7 +7,7 @@ import {
   NAND2TETRIS_PART_2,
   ROUGHGARDEN_COURSES,
 } from "./chapters";
-import { TOPICS } from "./neetcode";
+import { NEETCODE_TOPICS } from "./neetcode";
 
 export interface RungSeed {
   label: string;
@@ -185,7 +185,7 @@ export const PILLARS: PillarSeed[] = [
         was: ["NeetCode 150 — arrays through binary search"],
         track: "LeetCode",
         url: "https://neetcode.io/roadmap",
-        parts: { unit: "topic", titles: TOPICS.map((t) => t.label) },
+        parts: { unit: "topic", titles: NEETCODE_TOPICS.map((t) => t.label) },
         current: true,
       },
     ],

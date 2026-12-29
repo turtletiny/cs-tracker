@@ -1,6 +1,6 @@
-import type { Difficulty, Problem, TopicId } from "../types";
+import type { Difficulty, NeetCodeTopicId, Problem } from "../types";
 
-export const TOPICS: { id: TopicId; label: string; short: string }[] = [
+export const NEETCODE_TOPICS: { id: NeetCodeTopicId; label: string; short: string }[] = [
   { id: "arrays-hashing", label: "Arrays & Hashing", short: "Arrays" },
   { id: "two-pointers", label: "Two Pointers", short: "2 Ptr" },
   { id: "stack", label: "Stack", short: "Stack" },
@@ -21,16 +21,11 @@ export const TOPICS: { id: TopicId; label: string; short: string }[] = [
   { id: "bit-manipulation", label: "Bit Manipulation", short: "Bits" },
 ];
 
-export const TOPIC_BY_ID = Object.fromEntries(TOPICS.map((t) => [t.id, t])) as Record<
-  TopicId,
-  (typeof TOPICS)[number]
->;
-
-export const DEFAULT_LEARNT_TOPICS: TopicId[] = ["arrays-hashing", "two-pointers", "stack", "binary-search"];
+export const DEFAULT_LEARNT_TOPICS: NeetCodeTopicId[] = ["arrays-hashing", "two-pointers", "stack", "binary-search"];
 
 type Row = [slug: string, title: string, difficulty: "E" | "M" | "H"];
 
-const RAW: Record<TopicId, Row[]> = {
+const RAW: Record<NeetCodeTopicId, Row[]> = {
   "arrays-hashing": [
     ["contains-duplicate", "Contains Duplicate", "E"],
     ["valid-anagram", "Valid Anagram", "E"],
@@ -230,7 +225,7 @@ const RAW: Record<TopicId, Row[]> = {
 const DIFF: Record<Row[2], Difficulty> = { E: "Easy", M: "Medium", H: "Hard" };
 
 /** The NeetCode 150, grouped by topic in roadmap order. */
-export const NEETCODE_150: Problem[] = TOPICS.flatMap(({ id: topic }) =>
+export const NEETCODE_150: Problem[] = NEETCODE_TOPICS.flatMap(({ id: topic }) =>
   RAW[topic].map(([slug, title, d]) => ({
     id: slug,
     title,

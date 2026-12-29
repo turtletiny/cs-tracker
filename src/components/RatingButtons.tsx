@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { parseMinutes, RATINGS } from "../lib/leetcode";
+import { parseMinutes, RATINGS } from "../lib/problems";
 import type { Rating } from "../types";
 
 interface Props {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attempt, Problem } from "../types";
-import { buildStats, candidatesFor, matchProblems, parseMinutes, parseProblemInput, pickProblem, weightFor } from "./leetcode";
+import { buildStats, candidatesFor, matchProblems, parseMinutes, parseProblemInput, pickProblem, weightFor } from "./problems";
 
 const problem = (id: string): Problem => ({
   id,

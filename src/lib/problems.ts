@@ -1,4 +1,5 @@
 import type { Attempt, Problem, Rating, TopicId } from "../types";
+import { platformOf, readProblemUrl } from "./platforms";
 import { normalizeUrl } from "./util";
 
 export const RATINGS: { id: Rating; label: string; hint: string }[] = [
@@ -117,42 +118,46 @@ export function slugify(title: string): string {
     .replace(/^-|-$/g, "");
 }
 
-function titleFromSlug(slug: string): string {
-  return slug
-    .split("-")
-    .map((w) => (/^(ii|iii|iv|vi{0,3}|ix)$/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(" ");
-}
-
-export const leetcodeSlug = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([^/?#\s]+)/i)?.[1]?.toLowerCase() ?? null;
-
 export interface ProblemInput {
   title: string;
   /** Empty when only a title was typed. */
   url: string;
 }
 
-/** Reads what was typed or pasted: a LeetCode link, any other link, or a title (“704. Binary Search” works too). */
+/** Reads what was typed or pasted: a link to any platform, or a title (“704. Binary Search” works too). */
 export function parseProblemInput(input: string): ProblemInput {
   const text = input.trim();
-  const slug = leetcodeSlug(text);
-  if (slug) return { title: titleFromSlug(slug), url: `https://leetcode.com/problems/${slug}/` };
-  if (/^(https?:\/\/\S+|[\w-]+(\.[\w-]+)+\/\S*)$/i.test(text)) return { title: "", url: normalizeUrl(text) };
+  const link = /^[\w-]+(\.[\w-]+)+\/\S*$/.test(text) ? text : text.match(/https?:\/\/\S+/i)?.[0];
+  if (link) {
+    const ref = readProblemUrl(link);
+    return ref ? { title: ref.title, url: ref.url } : { title: "", url: normalizeUrl(link) };
+  }
   return { title: text.replace(/^\d+\.\s*/, ""), url: "" };
 }
 
 /** Problems already on the list that match: `exact` is the same problem, `similar` contain the typed text. */
 export function matchProblems(problems: Problem[], input: ProblemInput): { exact: Problem | null; similar: Problem[] } {
-  const slug = leetcodeSlug(input.url) ?? slugify(input.title);
-  const exact =
-    problems.find((p) => (input.url !== "" && p.url === input.url) || (slug !== "" && (leetcodeSlug(p.url) ?? slugify(p.title)) === slug)) ??
-    null;
-  const q = input.title.toLowerCase();
-  const similar = input.url || !q ? [] : problems.filter((p) => p.title.toLowerCase().includes(q));
-  return { exact, similar };
-}
+  const slug = slugify(input.title);
 
-/** Where a problem added by title alone links to: a search finds it whatever its exact address is. */
-export function searchUrl(title: string): string {
-  return `https://leetcode.com/problemset/?search=${encodeURIComponent(title)}`;
+  if (input.url) {
+    const platform = platformOf(input.url);
+    const key = readProblemUrl(input.url)?.key;
+    const same = (p: Problem) => {
+      if (!key) return p.url === input.url;
+      if (platformOf(p.url) !== platform) return false;
+      const other = readProblemUrl(p.url);
+      // One added by title has no address of its own to compare.
+      return other ? other.key === key : slug !== "" && slugify(p.title) === slug;
+    };
+    return { exact: problems.find(same) ?? null, similar: [] };
+  }
+
+  if (!input.title) return { exact: null, similar: [] };
+  const sameTitle = problems.filter(
+    (p) => slug !== "" && (slugify(p.title) === slug || (platformOf(p.url).id === "leetcode" && readProblemUrl(p.url)?.key === slug)),
+  );
+  const q = input.title.toLowerCase();
+  const similar = problems.filter((p) => sameTitle.includes(p) || p.title.toLowerCase().includes(q));
+  // The same title on two platforms is two problems: leave the choice open.
+  return { exact: sameTitle.length === 1 ? sameTitle[0]! : null, similar };
 }

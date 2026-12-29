@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
 import { ConfirmButton } from "./components/ConfirmButton";
 import { Toast, useToast } from "./components/Toast";
 import { todayISO } from "./lib/util";
 import { BookPage } from "./pages/BookPage";
 import { BooksPage } from "./pages/BooksPage";
-import { LeetCodePage } from "./pages/LeetCodePage";
+import { ProblemsPage } from "./pages/ProblemsPage";
 import { MistakesPage } from "./pages/MistakesPage";
 import { NotFound } from "./pages/NotFound";
 import { PillarPage } from "./pages/PillarPage";
@@ -21,8 +21,11 @@ export function App() {
           <Route index element={<RoadmapsPage />} />
           <Route path="pillar/:id" element={<PillarPage />} />
           <Route path="schedule" element={<SchedulePage />} />
-          <Route path="leetcode" element={<LeetCodePage />} />
-          <Route path="leetcode/mistakes" element={<MistakesPage />} />
+          <Route path="problems" element={<ProblemsPage />} />
+          <Route path="problems/mistakes" element={<MistakesPage />} />
+          {/* Old addresses, from when only LeetCode was tracked. */}
+          <Route path="leetcode" element={<Navigate to="/problems" replace />} />
+          <Route path="leetcode/mistakes" element={<Navigate to="/problems/mistakes" replace />} />
           <Route path="books" element={<BooksPage />} />
           <Route path="books/:id" element={<BookPage />} />
           <Route path="*" element={<NotFound />} />
@@ -65,7 +68,7 @@ function Layout() {
               Roadmaps
             </NavLink>
             <NavLink to="/schedule">Schedule</NavLink>
-            <NavLink to="/leetcode">LeetCode</NavLink>
+            <NavLink to="/problems">Problems</NavLink>
             <NavLink to="/books">Books</NavLink>
           </nav>
         </div>

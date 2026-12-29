@@ -1,9 +1,9 @@
 import { Link } from "react-router";
-import { NEETCODE_150, TOPICS } from "../data/neetcode";
+import { NEETCODE_150, NEETCODE_TOPICS } from "../data/neetcode";
 import { useStore } from "../store";
 import { ProgressBar } from "./ProgressBar";
 
-export function LeetCodeSnapshot() {
+export function NeetCodeSnapshot() {
   const attempts = useStore((s) => s.attempts);
   const learnt = useStore((s) => s.learntTopics);
   const solved = new Set(attempts.filter((a) => a.rating !== "failed").map((a) => a.problemId));
@@ -14,8 +14,8 @@ export function LeetCodeSnapshot() {
   return (
     <section aria-labelledby="lc-h" className="stack-s">
       <div className="section-head">
-        <h2 id="lc-h">LeetCode</h2>
-        <Link className="btn btn--sm" to="/leetcode">
+        <h2 id="lc-h">Problem practice</h2>
+        <Link className="btn btn--sm" to="/problems">
           Draw a problem →
         </Link>
       </div>
@@ -29,8 +29,8 @@ export function LeetCodeSnapshot() {
         </div>
         <div>
           <p className="big-figure num">
-            {learnt.length}
-            <small> / {TOPICS.length}</small>
+            {NEETCODE_TOPICS.filter((t) => learnt.includes(t.id)).length}
+            <small> / {NEETCODE_TOPICS.length}</small>
           </p>
           <span className="small muted">topics learnt</span>
         </div>

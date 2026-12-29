@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { TOPIC_BY_ID } from "../data/neetcode";
 import {
   daysBetween,
   dueCards,
@@ -9,12 +8,13 @@ import {
   needsReflection,
   TAG_BY_ID,
 } from "../lib/mistakes";
-import { RATINGS } from "../lib/leetcode";
+import { RATINGS } from "../lib/problems";
 import { useReviews } from "../lib/selectors";
 import { formatDate, relativeDay, todayISO } from "../lib/util";
 import { useStore } from "../store";
 import type { Problem, Rating } from "../types";
 import { MistakeCapture } from "./MistakeCapture";
+import { ProblemLink, ProblemTags } from "./ProblemInfo";
 import { RatingButtons } from "./RatingButtons";
 import { useToast } from "./Toast";
 
@@ -104,17 +104,17 @@ export function ReviewQueue({ problems }: { problems: Problem[] }) {
       ) : (
         <div className="review__card" key={problem.id}>
           <div className="draw__meta">
-            <span className="tag">{TOPIC_BY_ID[problem.topic].label}</span>
-            <span className={`tag diff--${problem.difficulty}`}>{problem.difficulty}</span>
+            <ProblemTags problem={problem} />
             {card && (
               <span className="tag">
                 {card.passes === 0 ? "first review" : `review ${card.passes + 1}`} · in since {relativeDay(card.since)}
               </span>
             )}
           </div>
-          <a className="review__title" href={problem.url} target="_blank" rel="noreferrer">
-            {problem.title} <span aria-hidden="true" style={{ fontSize: "0.6em" }}>↗</span>
-          </a>
+          <ProblemLink problem={problem} className="review__title">
+            {" "}
+            <span aria-hidden="true" style={{ fontSize: "0.6em" }}>↗</span>
+          </ProblemLink>
 
           {note && note.tags.length > 0 && (
             <p className="small">

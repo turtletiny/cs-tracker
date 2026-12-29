@@ -5,7 +5,7 @@ import { Connections } from "../components/Connections";
 import { Cover } from "../components/Cover";
 import { CoverEditor } from "../components/CoverEditor";
 import { Ladder } from "../components/Ladder";
-import { LeetCodeSnapshot } from "../components/LeetCodeSnapshot";
+import { NeetCodeSnapshot } from "../components/NeetCodeSnapshot";
 import { Medallion } from "../components/Pips";
 import { ProgressBar } from "../components/ProgressBar";
 import { Roadmap } from "../components/Roadmap";
@@ -98,12 +98,12 @@ function PillarView({ id }: { id: PillarId }) {
 
           {id === "algorithms" && (
             <>
-              <LeetCodeSnapshot />
+              <NeetCodeSnapshot />
               <Checklist list="dsa" title="Implement from scratch" anchor="checklist">
                 <p className="small muted">
                   Practising problems instead?{" "}
-                  <Link className="link" to="/leetcode">
-                    Go to the LeetCode tracker →
+                  <Link className="link" to="/problems">
+                    Go to the problem tracker →
                   </Link>
                 </p>
               </Checklist>

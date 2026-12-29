@@ -2,12 +2,16 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { LogProblem } from "../components/LogProblem";
 import { MistakeCapture } from "../components/MistakeCapture";
+import { TopicOptions } from "../components/TopicOptions";
+import { DifficultyTag, PlatformSelect, ProblemLink, ProblemTags } from "../components/ProblemInfo";
 import { RatingButtons } from "../components/RatingButtons";
 import { ReviewQueue } from "../components/ReviewQueue";
 import { Segmented } from "../components/Segmented";
 import { useToast } from "../components/Toast";
-import { TOPIC_BY_ID, TOPICS } from "../data/neetcode";
-import { buildStats, candidatesFor, PICK_MODES, pickProblem, RATINGS, type PickMode, type ProblemStat } from "../lib/leetcode";
+import { NEETCODE_TOPICS } from "../data/neetcode";
+import { TOPIC_GROUPS, TOPICS } from "../data/topics";
+import { platformOf, type PlatformId } from "../lib/platforms";
+import { buildStats, candidatesFor, PICK_MODES, pickProblem, RATINGS, type PickMode, type ProblemStat } from "../lib/problems";
 import { dueCards, needsReflection, weekStart } from "../lib/mistakes";
 import { useAllProblems, useReviews, useTopicWeakness } from "../lib/selectors";
 import { relativeDay } from "../lib/util";
@@ -25,7 +29,7 @@ function readSession<T>(key: string, fallback: T): T {
   }
 }
 
-export function LeetCodePage() {
+export function ProblemsPage() {
   const problems = useAllProblems();
   const attempts = useStore((s) => s.attempts);
   const learnt = useStore((s) => s.learntTopics);
@@ -39,8 +43,8 @@ export function LeetCodePage() {
       <header className="page-head">
         <span className="eyebrow">Practice</span>
         <div className="page-head__row">
-          <h1>LeetCode</h1>
-          <Link className="btn btn--sm" to="/leetcode/mistakes">
+          <h1>Problems</h1>
+          <Link className="btn btn--sm" to="/problems/mistakes">
             Mistake log →
           </Link>
         </div>
@@ -90,7 +94,7 @@ function ReflectionBanner() {
     <div className="banner row between" role="status">
       <span className="small">Your weekly reflection is ready: what came up, what improved, one thing to focus on.</span>
       <span className="row">
-        <Link className="btn btn--sm" to="/leetcode/mistakes#reflection" onClick={dismiss}>
+        <Link className="btn btn--sm" to="/problems/mistakes#reflection" onClick={dismiss}>
           Read it
         </Link>
         <button type="button" className="btn btn--ghost btn--sm" onClick={dismiss}>
@@ -113,8 +117,14 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
   const [pickId, setPickId] = useState<string | null>(() => readSession<string | null>(PICK_KEY, null));
   const [rated, setRated] = useState<Rating | null>(null);
   const [drawCount, setDrawCount] = useState(0);
+  const [platformPref, setPlatform] = useState<PlatformId | "all">(() => readSession(`${PICK_KEY}:platform`, "all"));
+  // The last problem from a platform may have been deleted since it was chosen.
+  const platform = problems.some((p) => platformOf(p.url).id === platformPref) ? platformPref : "all";
 
-  const pool = useMemo(() => problems.filter((p) => learnt.includes(p.topic)), [problems, learnt]);
+  const pool = useMemo(
+    () => problems.filter((p) => learnt.includes(p.topic) && (platform === "all" || platformOf(p.url).id === platform)),
+    [problems, learnt, platform],
+  );
   const candidates = candidatesFor(pool, stats, mode);
   const pick = problems.find((p) => p.id === pickId) ?? null;
 
@@ -161,6 +171,15 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
             sessionStorage.setItem(`${PICK_KEY}:mode`, JSON.stringify(m));
           }}
         />
+        <PlatformSelect
+          label="Draw from platform"
+          problems={problems}
+          value={platform}
+          onChange={(p) => {
+            setPlatform(p);
+            sessionStorage.setItem(`${PICK_KEY}:platform`, JSON.stringify(p));
+          }}
+        />
       </div>
 
       {learnt.length === 0 ? (
@@ -170,8 +189,7 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
       ) : pick ? (
         <div className="draw__card" data-anim={drawCount > 0} key={`${pick.id}-${drawCount}`}>
           <div className="draw__meta">
-            <span className="tag">{TOPIC_BY_ID[pick.topic].label}</span>
-            <span className={`tag diff--${pick.difficulty}`}>{pick.difficulty}</span>
+            <ProblemTags problem={pick} />
             {stat?.last ? (
               <span className="tag">
                 <i className="rating-dot" data-rating={stat.last.rating} /> {stat.count}× · last {relativeDay(stat.last.at)}
@@ -181,20 +199,21 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
               <span className="tag">Unseen</span>
             )}
           </div>
-          <a className="draw__title" href={pick.url} target="_blank" rel="noreferrer">
-            {pick.title} <span aria-hidden="true" style={{ fontSize: "0.5em" }}>↗</span>
-          </a>
+          <ProblemLink problem={pick} className="draw__title">
+            {" "}
+            <span aria-hidden="true" style={{ fontSize: "0.5em" }}>↗</span>
+          </ProblemLink>
         </div>
       ) : (
         <div className="draw__card">
           <p className="lede">
-            {candidates.length === 0
-              ? mode === "new"
-                ? "You’ve attempted every problem in your learnt topics. Try another mode or mark a new topic."
-                : mode === "review"
-                  ? "Nothing to review — no problem in your learnt topics was last rated hard or failed."
-                  : "No problems in your learnt topics."
-              : `${candidates.length} problem${candidates.length === 1 ? "" : "s"} in the hat.`}
+            {pool.length === 0
+              ? "No problems here from your learnt topics. Mark more topics as learnt, or add a problem."
+              : candidates.length === 0
+                ? mode === "new"
+                  ? "You’ve attempted every problem in your learnt topics. Try another mode or mark a new topic."
+                  : "Nothing to review — no problem in your learnt topics was last rated hard or failed."
+                : `${candidates.length} problem${candidates.length === 1 ? "" : "s"} in the hat.`}
           </p>
         </div>
       )}
@@ -253,6 +272,8 @@ function Draw({ problems, stats, learnt }: { problems: Problem[]; stats: Map<str
   );
 }
 
+const onRoadmap = new Set<TopicId>(NEETCODE_TOPICS.map((t) => t.id));
+
 function Topics({ problems, stats, learnt }: { problems: Problem[]; stats: Map<string, ProblemStat>; learnt: TopicId[] }) {
   const toggle = useStore((s) => s.toggleTopic);
   const attempts = useStore((s) => s.attempts);
@@ -267,29 +288,40 @@ function Topics({ problems, stats, learnt }: { problems: Problem[]; stats: Map<s
     <section className="topics" aria-labelledby="topics-h">
       <div>
         <h2 id="topics-h">Topics learnt</h2>
-        <p className="small muted">Only these feed the draw. Count shows attempted / total.</p>
+        <p className="small muted">Only these feed the draw. Count shows attempted / total. Competitive and systems topics appear when you add a problem to them.</p>
       </div>
-      <div className="topics__chips">
-        {TOPICS.map((t) => {
-          const inTopic = problems.filter((p) => p.topic === t.id);
-          const done = inTopic.filter((p) => stats.has(p.id)).length;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              className="chip"
-              aria-pressed={learnt.includes(t.id)}
-              onClick={() => toggle(t.id)}
-              title={t.label}
-            >
-              {t.label}
-              <span className="chip__count">
-                {done}/{inTopic.length}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {TOPIC_GROUPS.map((group) => {
+        // Topics off the NeetCode roadmap show up once you have a problem in them.
+        const shown = group.topics.filter(
+          (t) => onRoadmap.has(t.id) || learnt.includes(t.id) || problems.some((p) => p.topic === t.id),
+        );
+        if (shown.length === 0) return null;
+        return (
+          <div key={group.label} className="stack-s">
+            <span className="eyebrow">{group.label}</span>
+            <div className="topics__chips">
+              {shown.map((t) => {
+                const inTopic = problems.filter((p) => p.topic === t.id);
+                const done = inTopic.filter((p) => stats.has(p.id)).length;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="chip"
+                    aria-pressed={learnt.includes(t.id)}
+                    onClick={() => toggle(t.id)}
+                  >
+                    {t.label}
+                    <span className="chip__count">
+                      {done}/{inTopic.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
       <div className="tally" aria-label="All attempts by rating">
         {RATINGS.map((r) => (
           <div key={r.id}>
@@ -309,12 +341,15 @@ type ShowFilter = "all" | "learnt" | "unseen" | "review" | "added";
 function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: Map<string, ProblemStat>; learnt: TopicId[] }) {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<TopicId | "all">("all");
+  const [platformPref, setPlatform] = useState<PlatformId | "all">("all");
+  const platform = problems.some((p) => platformOf(p.url).id === platformPref) ? platformPref : "all";
   const [show, setShow] = useState<ShowFilter>("all");
   const [open, setOpen] = useState<Set<TopicId>>(() => new Set(learnt));
 
   const q = query.trim().toLowerCase();
   const filtered = problems.filter((p) => {
     if (topic !== "all" && p.topic !== topic) return false;
+    if (platform !== "all" && platformOf(p.url).id !== platform) return false;
     if (q && !p.title.toLowerCase().includes(q)) return false;
     const last = stats.get(p.id)?.last?.rating;
     if (show === "learnt" && !learnt.includes(p.topic)) return false;
@@ -324,7 +359,7 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
     return true;
   });
 
-  const forceOpen = q !== "" || topic !== "all" || show !== "all";
+  const forceOpen = q !== "" || topic !== "all" || platform !== "all" || show !== "all";
   const groups = TOPICS.map((t) => ({ topic: t, items: filtered.filter((p) => p.topic === t.id) })).filter(
     (g) => g.items.length > 0,
   );
@@ -357,12 +392,9 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
           onChange={(e) => setTopic(e.target.value as TopicId | "all")}
         >
           <option value="all">All topics</option>
-          {TOPICS.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.label}
-            </option>
-          ))}
+          <TopicOptions />
         </select>
+        <PlatformSelect label="Platform" problems={problems} value={platform} onChange={setPlatform} />
         <Segmented
           label="Show"
           value={show}
@@ -386,6 +418,7 @@ function ProblemList({ problems, stats, learnt }: { problems: Problem[]; stats: 
             onClick={() => {
               setQuery("");
               setTopic("all");
+              setPlatform("all");
               setShow("all");
             }}
           >
@@ -446,12 +479,10 @@ export function ProblemRow({ problem, stat, note }: { problem: Problem; stat: Pr
     <div className="problem">
       <i className="rating-dot" data-rating={last?.rating} title={last ? `Last: ${last.rating}` : "Unseen"} />
       <span className="stack-s" style={{ gap: 0 }}>
-        <a className="problem__title" href={problem.url} target="_blank" rel="noreferrer">
-          {problem.title}
-        </a>
-        <span className={`tag diff--${problem.difficulty}`} style={{ fontSize: "0.68rem" }}>
-          {problem.difficulty}
-          {problem.custom && <span className="muted"> · custom</span>}
+        <ProblemLink problem={problem} className="problem__title" />
+        <span className="problem__tags">
+          <DifficultyTag problem={problem} />
+          {problem.custom && <span className="tag">{platformOf(problem.url).label} · added</span>}
         </span>
         {note && <span className="small muted">{note}</span>}
       </span>

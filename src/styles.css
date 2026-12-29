@@ -2291,7 +2291,7 @@ a.seg__name:hover {
 }
 
 /* ------------------------------------------------------------------
-   LeetCode
+   Problems
 ------------------------------------------------------------------ */
 .lc-top {
   display: grid;
@@ -2658,6 +2658,20 @@ a.seg__name:hover {
   align-items: center;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--rule);
+}
+
+.problem__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6rem;
+}
+
+.problem__tags .tag {
+  font-size: 0.68rem;
+}
+
+.draw__header .select {
+  width: auto;
 }
 
 .problem__title {
@@ -3660,7 +3674,7 @@ a.seg__name:hover {
 }
 
 /* ------------------------------------------------------------------
-   LeetCode snapshot
+   NeetCode snapshot
 ------------------------------------------------------------------ */
 .lc-snapshot {
   display: grid;

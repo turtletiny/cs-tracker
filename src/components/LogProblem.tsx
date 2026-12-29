@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { TOPIC_BY_ID, TOPICS } from "../data/neetcode";
-import { leetcodeSlug, matchProblems, parseProblemInput, searchUrl } from "../lib/leetcode";
-import { fetchProblemInfo, topicFromTags, type ProblemInfo } from "../lib/leetcodeLookup";
+import { canLookUp, lookupProblem, type Lookup } from "../lib/problemLookup";
+import { matchProblems, parseProblemInput } from "../lib/problems";
+import { difficultyFor, PLATFORM_BY_ID, platformOf, PLATFORMS, readProblemUrl, type PlatformId } from "../lib/platforms";
 import { needsReflection } from "../lib/mistakes";
 import { isSafeUrl } from "../lib/util";
 import { useStore } from "../store";
 import type { Difficulty, Problem, Rating, TopicId } from "../types";
 import { MistakeCapture } from "./MistakeCapture";
+import { ProblemLink, ProblemTags } from "./ProblemInfo";
 import { RatingButtons } from "./RatingButtons";
 import { useToast } from "./Toast";
+import { TopicOptions } from "./TopicOptions";
 
 const MAX_SUGGESTIONS = 6;
 
 /**
  * Log any problem in one go: paste a link or type a title, then rate it.
  * Problems not on the list yet are added as they’re rated, with the title,
- * topic and difficulty looked up from the link.
+ * topic and difficulty looked up from the link where the platform allows it.
  */
 export function LogProblem({ problems }: { problems: Problem[] }) {
   const addCustom = useStore((s) => s.addCustomProblem);
@@ -33,8 +35,12 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
   /** Picked by hand; these win over what the lookup found. */
   const [topicEdit, setTopicEdit] = useState<TopicId | null>(null);
   const [difficultyEdit, setDifficultyEdit] = useState<Difficulty | null>(null);
+  /** The platform’s own level or rating. */
+  const [levelEdit, setLevelEdit] = useState<string | null>(null);
+  /** For problems added by title; a link already says where it’s from. */
+  const [platformEdit, setPlatformEdit] = useState<PlatformId>("leetcode");
   /** `info` is null when the lookup found nothing. */
-  const [lookup, setLookup] = useState<{ slug: string; info: ProblemInfo | null } | null>(null);
+  const [lookup, setLookup] = useState<{ url: string; info: Lookup | null } | null>(null);
   const captureRef = useRef<{ save: () => void }>(null);
   const [capture, setCapture] = useState<{ problemId: string; title: string; attemptId: string; rating: "hard" | "failed" } | null>(
     null,
@@ -42,33 +48,38 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
 
   const input = parseProblemInput(text);
   const { exact, similar } = matchProblems(problems, input);
-  const existing = problems.find((p) => p.id === chosen) ?? exact;
+  const existing = chosen === "new" ? null : (problems.find((p) => p.id === chosen) ?? exact);
   const isNew = !existing && (input.url !== "" || (input.title !== "" && (chosen === "new" || similar.length === 0)));
   const suggestions = existing || isNew ? [] : similar.slice(0, MAX_SUGGESTIONS);
 
-  const lookupSlug = isNew ? leetcodeSlug(input.url) : null;
-  const found = lookup && lookup.slug === lookupSlug ? lookup : null;
+  const platform = input.url ? platformOf(input.url) : PLATFORM_BY_ID[platformEdit];
+  const { scale } = platform;
+  const lookupUrl = isNew && canLookUp(platform.id) && readProblemUrl(input.url) ? input.url : null;
+  const found = lookup && lookup.url === lookupUrl ? lookup : null;
   const info = found?.info ?? null;
   const titleValue = titleEdit ?? info?.title ?? input.title;
   const title = titleValue.trim();
-  const topic = topicEdit ?? (info && topicFromTags(info.tags, info.title));
-  const difficulty = difficultyEdit ?? info?.difficulty ?? null;
+  const topic = topicEdit ?? info?.topic ?? null;
+  const level = levelEdit ?? info?.level ?? "";
+  const levelDifficulty = difficultyFor(platform, level);
+  const difficulty = difficultyEdit ?? levelDifficulty ?? info?.difficulty ?? null;
   const validNew = title !== "" && topic !== null && difficulty !== null && (input.url === "" || isSafeUrl(input.url));
   const valid = Boolean(existing) || validNew;
 
   useEffect(() => {
-    if (!lookupSlug) return;
+    const key = lookupUrl && readProblemUrl(lookupUrl)?.key;
+    if (!key) return;
     const controller = new AbortController();
     // Wait a moment in case the link is being typed rather than pasted.
     const timer = setTimeout(async () => {
-      const result = await fetchProblemInfo(lookupSlug, controller.signal);
-      if (!controller.signal.aborted) setLookup({ slug: lookupSlug, info: result });
+      const result = await lookupProblem(platformOf(lookupUrl).id, key, controller.signal);
+      if (!controller.signal.aborted) setLookup({ url: lookupUrl, info: result });
     }, 250);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [lookupSlug]);
+  }, [lookupUrl]);
 
   function change(value: string) {
     setText(value);
@@ -78,6 +89,7 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
     if (value.trim() === "" || parseProblemInput(value).url !== input.url) {
       setTopicEdit(null);
       setDifficultyEdit(null);
+      setLevelEdit(null);
     }
     // Moving on: keep anything written about the last problem, then clear its form away.
     if (value.trim() !== "" && capture) {
@@ -88,7 +100,13 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
 
   function addNew(): string | null {
     if (topic === null || difficulty === null) return null;
-    return addCustom({ title, url: input.url || searchUrl(title), topic, difficulty });
+    return addCustom({
+      title,
+      url: input.url || platform.browseUrl(title),
+      topic,
+      difficulty,
+      ...(levelDifficulty ? { level: level.trim() } : {}),
+    });
   }
 
   function rate(rating: Rating, minutes: number | null) {
@@ -114,14 +132,14 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
     <section className="log-problem" aria-labelledby="log-problem-h">
       <div>
         <h2 id="log-problem-h">Log a problem</h2>
-        <p className="small muted">Any problem, on the NeetCode 150 or not. New ones are added when you rate them.</p>
+        <p className="small muted">From LeetCode, WhiteBox, Codeforces, AtCoder or anywhere else. New problems are added when you rate them.</p>
       </div>
 
       <input
         ref={inputRef}
         className="input"
         aria-label="Problem link or title"
-        placeholder="Paste a LeetCode link or type a title…"
+        placeholder="Paste a problem link or type a title…"
         value={text}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
@@ -135,6 +153,7 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
           {suggestions.map((p) => (
             <button key={p.id} type="button" className="chip chip--sm" onClick={() => setChosen(p.id)}>
               {p.title}
+              {p.custom && <span className="chip__count">{platformOf(p.url).label}</span>}
             </button>
           ))}
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setChosen("new")}>
@@ -145,11 +164,13 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
 
       {existing && (
         <div className="draw__meta">
-          <a className="link" href={existing.url} target="_blank" rel="noreferrer">
-            {existing.title}
-          </a>
-          <span className="tag">{TOPIC_BY_ID[existing.topic].label}</span>
-          <span className={`tag diff--${existing.difficulty}`}>{existing.difficulty}</span>
+          <ProblemLink problem={existing} className="link" />
+          <ProblemTags problem={existing} />
+          {input.url === "" && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setChosen("new")}>
+              Not this one? Add “{input.title}” as new
+            </button>
+          )}
         </div>
       )}
 
@@ -161,44 +182,94 @@ export function LogProblem({ problems }: { problems: Problem[] }) {
               <input className="input" value={titleValue} onChange={(e) => setTitleEdit(e.target.value)} />
             </label>
           )}
+          {input.url === "" && (
+            <label className="field">
+              Platform
+              <select
+                className="select"
+                value={platformEdit}
+                onChange={(e) => {
+                  setPlatformEdit(e.target.value as PlatformId);
+                  // Levels don’t carry over between platforms.
+                  setLevelEdit(null);
+                  setDifficultyEdit(null);
+                }}
+              >
+                {PLATFORMS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="field">
             Topic
             <select className="select" value={topic ?? ""} onChange={(e) => setTopicEdit(e.target.value as TopicId)}>
               <option value="" disabled>
                 Choose…
               </option>
-              {TOPICS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
+              <TopicOptions />
             </select>
           </label>
+          {scale?.kind === "rating" && (
+            <label className="field">
+              Rating (optional)
+              <input
+                className="input"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={level}
+                onChange={(e) => {
+                  setLevelEdit(e.target.value);
+                  setDifficultyEdit(null);
+                }}
+              />
+            </label>
+          )}
           <label className="field">
             Difficulty
-            <select
-              className="select"
-              value={difficulty ?? ""}
-              onChange={(e) => setDifficultyEdit(e.target.value as Difficulty)}
-            >
-              <option value="" disabled>
-                Choose…
-              </option>
-              <option>Easy</option>
-              <option>Medium</option>
-              <option>Hard</option>
-            </select>
+            {scale?.kind === "levels" ? (
+              <select className="select" value={level} onChange={(e) => setLevelEdit(e.target.value)}>
+                <option value="" disabled>
+                  Choose…
+                </option>
+                {scale.levels.map((l) => (
+                  <option key={l.label} value={l.label}>
+                    {l.label} ({l.hint})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                className="select"
+                value={difficulty ?? ""}
+                onChange={(e) => setDifficultyEdit(e.target.value as Difficulty)}
+              >
+                <option value="" disabled>
+                  Choose…
+                </option>
+                <option>Easy</option>
+                <option>Medium</option>
+                <option>Hard</option>
+              </select>
+            )}
           </label>
         </div>
       )}
 
-      {lookupSlug && (
+      {isNew && input.url !== "" && (
         <p className="small muted" role="status">
-          {!found
-            ? "Looking up the topic and difficulty…"
-            : info
-              ? `LeetCode tags: ${info.tags.join(", ") || "none"}. Change the topic if another fits better.`
-              : "Couldn’t look this one up. Choose the topic and difficulty yourself."}
+          {!lookupUrl
+            ? `${platform.id === "other" ? "This site" : platform.label} can’t be looked up from here. Check the title, then choose the topic and difficulty.`
+            : !found
+              ? `Looking it up on ${platform.label}…`
+              : info
+                ? info.tags.length > 0
+                  ? `${platform.label} tags: ${info.tags.join(", ")}. Change the topic if another fits better.`
+                  : `Found on ${platform.label}, which gives no topic tags. Choose the topic yourself.`
+                : "Couldn’t look this one up. Fill in the details yourself."}
         </p>
       )}
 

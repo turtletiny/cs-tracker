@@ -113,7 +113,8 @@ export interface ChecklistItem {
   doneAt: string | null;
 }
 
-export type TopicId =
+/** Topics on the NeetCode roadmap. */
+export type NeetCodeTopicId =
   | "arrays-hashing"
   | "two-pointers"
   | "sliding-window"
@@ -133,6 +134,26 @@ export type TopicId =
   | "math-geometry"
   | "bit-manipulation";
 
+export type TopicId =
+  | NeetCodeTopicId
+  | "implementation"
+  | "constructive"
+  | "number-theory"
+  | "combinatorics"
+  | "range-queries"
+  | "strings"
+  | "game-theory"
+  | "build-data-structures"
+  | "object-design"
+  | "concurrency"
+  | "memory-performance"
+  | "operating-systems"
+  | "networking"
+  | "distributed-systems"
+  | "system-design"
+  | "debugging"
+  | "machine-learning";
+
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
 export interface Problem {
@@ -140,6 +161,9 @@ export interface Problem {
   title: string;
   topic: TopicId;
   difficulty: Difficulty;
+  /** The platform's own grading, e.g. "1400" on Codeforces or "Normal+" on WhiteBox. */
+  level?: string;
+  /** Also says which platform it's on (see lib/platforms). Empty if it was added without a link. */
   url: string;
   custom?: boolean;
 }

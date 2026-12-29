@@ -134,14 +134,14 @@ function MarginNotes() {
       </div>
 
       <div className="note">
-        <span className="note__label">leetcode</span>
+        <span className="note__label">problems</span>
         <p className="big-figure num">
           {thisWeek}
           <small> this week</small>
         </p>
         <p className="small muted">
           {solvedIds.size} distinct problems solved.{" "}
-          <Link className="link" to="/leetcode">
+          <Link className="link" to="/problems">
             Draw a problem →
           </Link>
         </p>

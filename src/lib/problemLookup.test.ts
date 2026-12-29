@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchProblemInfo, parseProblemInfo, topicFromTags } from "./leetcodeLookup";
+import { atcoderRating, fetchProblemInfo, lookupProblem, parseProblemInfo, topicFromCodeforcesTags, topicFromTags } from "./problemLookup";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -49,5 +49,47 @@ describe("topicFromTags", () => {
     [null, ["Database"], ""],
   ])("%s", (topic, tags, title) => {
     expect(topicFromTags(tags, title)).toBe(topic);
+  });
+});
+
+describe("lookupProblem", () => {
+  const signal = new AbortController().signal;
+
+  it("retries Codeforces after a failure, then reuses the list", async () => {
+    const problems = [
+      { contestId: 4, index: "A", name: "Watermelon", rating: 800, tags: ["brute force", "math"] },
+      { contestId: 9999, index: "B", name: "Fresh", tags: ["dp", "games"] },
+    ];
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(Response.json({ status: "OK", result: { problems } }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await lookupProblem("codeforces", "4A", signal)).toBeNull();
+    expect(await lookupProblem("codeforces", "4A", signal)).toMatchObject({ title: "Watermelon", level: "800", difficulty: "Easy" });
+    expect(await lookupProblem("codeforces", "9999B", signal)).toMatchObject({ difficulty: null, topic: "game-theory" });
+    expect(await lookupProblem("codeforces", "1Z", signal)).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("still gives AtCoder titles when ratings are down", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => (url.endsWith("problems.json") ? Response.json([{ id: "abc138_d", name: "Ki" }]) : new Response("", { status: 500 }))),
+    );
+    expect(await lookupProblem("atcoder", "abc138_d", signal)).toMatchObject({ title: "Ki", difficulty: null, topic: null });
+  });
+
+  it("doesn’t ask about platforms that can’t be looked up", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(await lookupProblem("whitebox", "ringbuffer", signal)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reads tags and ratings", () => {
+    expect(topicFromCodeforcesTags(["dfs and similar", "dp", "greedy", "trees"])).toBe("trees");
+    expect(topicFromCodeforcesTags(["*special"])).toBeNull();
+    expect([920, 400, -848].map(atcoderRating)).toEqual([920, 400, 18]);
   });
 });

@@ -3,8 +3,9 @@ import { Link } from "react-router";
 import { MistakeCapture } from "../components/MistakeCapture";
 import { Segmented } from "../components/Segmented";
 import { useToast } from "../components/Toast";
-import { TOPIC_BY_ID } from "../data/neetcode";
-import { buildStats } from "../lib/leetcode";
+import { ProblemLink } from "../components/ProblemInfo";
+import { TOPIC_BY_ID } from "../data/topics";
+import { buildStats } from "../lib/problems";
 import {
   clusterByTopic,
   countTags,
@@ -23,7 +24,7 @@ import { useAllProblems, useReviews, useTopicOf, useTopicWeakness } from "../lib
 import { relativeDay } from "../lib/util";
 import { useStore } from "../store";
 import type { Attempt, MistakeEntry, MistakeTag, Problem, TopicId } from "../types";
-import { ProblemRow, REFLECTION_KEY } from "./LeetCodePage";
+import { ProblemRow, REFLECTION_KEY } from "./ProblemsPage";
 
 type Range = "30" | "90" | "all";
 const RANGES: { id: Range; label: string }[] = [
@@ -60,8 +61,8 @@ export function MistakesPage() {
     <>
       <header className="page-head">
         <span className="eyebrow">
-          <Link className="link" to="/leetcode">
-            LeetCode
+          <Link className="link" to="/problems">
+            Problems
           </Link>{" "}
           / Practice
         </span>
@@ -95,8 +96,8 @@ export function MistakesPage() {
             Rate a problem Hard or Failed and you’ll get a quick prompt: tap what tripped you up, add a line in your own
             words. A few of those and your patterns start to show here.
           </span>
-          <Link className="btn btn--sm" to="/leetcode">
-            Go to LeetCode
+          <Link className="btn btn--sm" to="/problems">
+            Go to Problems
           </Link>
         </div>
       ) : (
@@ -437,7 +438,7 @@ function MixedSet({ problems }: { problems: Problem[] }) {
         harder than a block of one topic, and that’s the point: you practise picking the approach, not just applying it.
       </p>
       {set.length === 0 ? (
-        <p className="small muted">No problems to suggest. Mark more topics as learnt on the LeetCode page.</p>
+        <p className="small muted">No problems to suggest. Mark more topics as learnt on the Problems page.</p>
       ) : (
         <div>
           {set.map((s) => (
@@ -503,9 +504,7 @@ function Log({
               <li key={m.id}>
                 <div className="mlog__head">
                   {p ? (
-                    <a className="problem__title" href={p.url} target="_blank" rel="noreferrer">
-                      {p.title}
-                    </a>
+                    <ProblemLink problem={p} className="problem__title" />
                   ) : (
                     <span>{m.problemId}</span>
                   )}

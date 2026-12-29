@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attempt, MistakeEntry, Problem, TopicId } from "../types";
-import { smartWeight } from "./leetcode";
+import { smartWeight } from "./problems";
 import {
   addDays,
   buildReviews,

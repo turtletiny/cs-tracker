@@ -124,7 +124,7 @@ function titleFromSlug(slug: string): string {
     .join(" ");
 }
 
-const leetcodeSlug = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([^/?#\s]+)/i)?.[1]?.toLowerCase() ?? null;
+export const leetcodeSlug = (url: string) => url.match(/leetcode\.(?:com|cn)\/problems\/([^/?#\s]+)/i)?.[1]?.toLowerCase() ?? null;
 
 export interface ProblemInput {
   title: string;

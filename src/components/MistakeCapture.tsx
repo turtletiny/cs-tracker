@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useImperativeHandle, useState, type Ref } from "react";
 import { MISTAKE_TAGS, OUTCOMES } from "../lib/mistakes";
 import { useStore } from "../store";
 import type { MistakeEntry, MistakeOutcome, MistakeTag } from "../types";
@@ -14,13 +14,15 @@ interface Props {
   initial?: Partial<Pick<MistakeEntry, "tags" | "note" | "insight">>;
   title?: string;
   onDone: (saved: boolean) => void;
+  /** Lets the parent save what’s been written before moving on. Does nothing if it’s empty. */
+  ref?: Ref<{ save: () => void }>;
 }
 
 /**
  * A few taps and a line of your own. Everything is optional; Skip is always
  * one click away so logging never gets in the way of the next problem.
  */
-export function MistakeCapture({ problemId, rating = null, attemptId = null, entry, initial, title, onDone }: Props) {
+export function MistakeCapture({ problemId, rating = null, attemptId = null, entry, initial, title, onDone, ref }: Props) {
   const addMistake = useStore((s) => s.addMistake);
   const updateMistake = useStore((s) => s.updateMistake);
   const [outcome, setOutcome] = useState<MistakeOutcome | null>(entry?.outcome ?? null);
@@ -40,6 +42,8 @@ export function MistakeCapture({ problemId, rating = null, attemptId = null, ent
     else addMistake({ problemId, attemptId, ...data });
     onDone(true);
   }
+
+  useImperativeHandle(ref, () => ({ save }));
 
   function toggle(tag: MistakeTag) {
     setTags((t) => (t.includes(tag) ? t.filter((x) => x !== tag) : [...t, tag]));
